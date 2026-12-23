@@ -189,6 +189,8 @@ func _station_input(event: InputEvent) -> void:
 	elif at.x < (level_center().x + tamper_center().x) / 2.0:
 		_hold = Hold.LEVEL
 	elif absf(at.x - tamper_center().x) <= PRESS_REACH:
+		if _hold != Hold.PRESS:
+			feedback.emit(&"tamper_down")
 		_hold = Hold.PRESS
 	_regrip = false
 	_finger_at = at
@@ -206,6 +208,13 @@ func _station_advance(delta: float) -> void:
 	_rest = 0.0 if _hold == Hold.PRESS else _rest + delta
 	_move_crumbs(delta)
 	_show_state()
+
+
+## Firm coffee sounds higher.
+func loops() -> Dictionary[StringName, Vector2]:
+	if _hold != Hold.PRESS or pressure >= MAX_PRESSURE:
+		return {}
+	return {&"press": Vector2(1.0, lerpf(0.85, 1.25, minf(pressure, 1.0)))}
 
 
 ## The basket is on the left of it.

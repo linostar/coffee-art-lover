@@ -90,6 +90,12 @@ const CUES: Dictionary[Zone, StringName] = {
 	Zone.ROLL: &"steam_roll", Zone.MIDDLE: &"steam_screech", Zone.WALL: &"steam_screech", Zone.DEEP: &"steam_screech",
 }
 
+## What the steam sounds like (see loops()).
+const SOUNDS: Dictionary[Zone, StringName] = {
+	Zone.MISS: &"steam_open", Zone.SPLUTTER: &"steam_splutter", Zone.HISS: &"steam_hiss", Zone.ROLL: &"steam_roll",
+	Zone.MIDDLE: &"steam_screech", Zone.WALL: &"steam_screech", Zone.DEEP: &"steam_screech",
+}
+
 const STEEL_DARK := Color("584f4f")
 const STEEL_LIGHT := Color("f5ecd9")
 const BRASS := Color("c78f45")
@@ -202,6 +208,13 @@ func _station_advance(delta: float) -> void:
 	if _zone_time >= WORD_DELAY:
 		_show_zone()
 	_refresh()
+
+
+## Hot milk sounds a little higher.
+func loops() -> Dictionary[StringName, Vector2]:
+	if zone == Zone.OFF:
+		return {}
+	return {SOUNDS[zone]: Vector2(1.0, lerpf(0.94, 1.08, temp_c / MAX_C))}
 
 
 func _assist_values() -> Dictionary:

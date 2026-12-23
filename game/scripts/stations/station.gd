@@ -71,6 +71,12 @@ func assist_button() -> Button:
 	return _assist_button
 
 
+## What goes on in the station now and can be heard: x is how much of it (0 to 1), y how high it sounds (1 is
+## normal). Empty when nothing goes on. DrinkFlow reads it in each frame, and the names are loops of Sound.
+func loops() -> Dictionary[StringName, Vector2]:
+	return {}
+
+
 ## 1.0 while `error` is within `window` (times tolerance_scale), then falls linearly to 0.0.
 func window_score(error: float, window: float) -> float:
 	var scaled := window * tolerance_scale

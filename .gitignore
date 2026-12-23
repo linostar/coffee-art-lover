@@ -3,6 +3,7 @@
 node_modules/
 .godot/
 .DS_Store
+__pycache__/
 
 # Claude: settings, rules, specs, plans, reports and notes stay local
 .claude/

@@ -61,6 +61,8 @@ const RIDGE := Color(0.64, 0.44, 0.29)
 const CHUTE := Color(0.33, 0.19, 0.12)
 ## Half the angle of a gap in the rim, with a little space for the beads beside it.
 const GAP := 0.15
+## Units for each second from where on the comb sounds full.
+const COMB_SPEED := 420.0
 
 var clumps := PackedVector2Array()
 var stroke_left := 0.0
@@ -85,6 +87,9 @@ var _path := PackedVector2Array()
 var _tool_at := TOOL_REST
 var _lift := 1.0
 var _clock := 0.0
+## For the ear: how fast the needles go through the coffee, eased, 0 to 1.
+var _combing := 0.0
+var _combed_before := 0.0
 
 ## The names of the baked pictures (tools/paint/under_distribute.gdshader). The table is the backdrop. The basket and
 ## the handle of the tool are pictures of their own, because they move.
@@ -194,6 +199,10 @@ func _station_advance(delta: float) -> void:
 	var goal := _needle if _phase != Phase.ENDED else TOOL_REST
 	_tool_at = _tool_at.lerp(goal, 1.0 - exp(-delta * (7.0 if _phase == Phase.ENDED else 45.0)))
 	_clock += delta
+	if delta > 0.0:
+		var speed := (combed_length() - _combed_before) / delta if _phase == Phase.COMBING else 0.0
+		_combing = lerpf(_combing, clampf(speed / COMB_SPEED, 0.0, 1.0), 1.0 - exp(-delta * 14.0))
+	_combed_before = combed_length()
 	# After the stroke the tool goes through the air to its place, and lies down there.
 	var is_down := _phase == Phase.COMBING or (_phase == Phase.ENDED and _tool_at.distance_to(TOOL_REST) < 60.0)
 	_lift = move_toward(_lift, 0.0 if is_down else 1.0, delta * 7.0)
@@ -202,6 +211,12 @@ func _station_advance(delta: float) -> void:
 		if _cleared[i] and _broken_for[i] < CRUMBLE_SECONDS:
 			_broken_for[i] += delta
 			_crumbs.queue_redraw()
+
+
+func loops() -> Dictionary[StringName, Vector2]:
+	if _combing <= 0.03:
+		return {}
+	return {&"comb": Vector2(_combing, lerpf(0.9, 1.1, _combing))}
 
 
 func _assist_values() -> Dictionary:

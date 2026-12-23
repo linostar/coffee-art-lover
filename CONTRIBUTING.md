@@ -29,5 +29,6 @@ not ready yet: run it two times, and the second run is clean. `tools/validate.sh
 | Play the browser version at `http://localhost:8000` (after `build_web.sh`) | `python3 -m http.server -d build/web` |
 | Make complete drinks in Chrome (about 6 minutes, after `build_web.sh`) | `node tools/e2e_web.mjs` |
 | Paint the pictures of `game/art/` again, see [tools/paint/README.md](tools/paint/README.md) | `tools/paint/paint.sh` |
+| Make all sounds and music again (needs Python 3, lame and ffmpeg). `--page` makes `build/sound/index.html` to listen to them | `python3 tools/audio/make.py` |
 
 Logs are in `build/logs/` and browser screenshots are in `build/smoke/` and `build/e2e/`.

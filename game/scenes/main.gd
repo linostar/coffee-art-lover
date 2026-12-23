@@ -32,7 +32,8 @@ var _is_away := false
 
 func _ready() -> void:
 	settings.load_file()
-	settings.apply_volume()
+	settings.apply_volumes()
+	Sound.music(&"counter")
 	_settings_panel.settings = settings
 	Art.set_calm(get_tree(), settings.calm_motion)
 	_use_settings()
@@ -65,6 +66,7 @@ func open_menu() -> void:
 
 func open_book() -> void:
 	_book.open_at(_counter.topic())
+	Sound.play(&"page")
 	_open_page(_book, _book.get_node("%CloseBook") as Button)
 
 

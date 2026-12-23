@@ -69,6 +69,7 @@ You can change these settings at any time:
 | Gentle | Small mistakes count less |
 | Left-handed | For latte art, the milk jug is on the left |
 | Calm motion | Less movement on the screen |
+| Sounds, Music | Off, Low, Medium or High, each on its own |
 
 **With the keyboard only:** turn on Assist. Then Tab or the arrow keys move between the buttons, and Enter or Space presses them.
 
@@ -78,6 +79,6 @@ The game keeps your settings, but it does not save your progress yet.
 
 ## Licence
 
-The game is free under the MIT licence, see [LICENSE](LICENSE). The two fonts have their own licence, the SIL Open Font License 1.1: [Averia Serif Libre](game/fonts/averiaseriflibre.OFL.txt) and [Caveat Brush](game/fonts/caveatbrush.OFL.txt). All pictures are painted by the game's own code.
+The game is free under the MIT licence, see [LICENSE](LICENSE). The two fonts have their own licence, the SIL Open Font License 1.1: [Averia Serif Libre](game/fonts/averiaseriflibre.OFL.txt) and [Caveat Brush](game/fonts/caveatbrush.OFL.txt). All pictures, sounds and music are made by the game's own code.
 
 Do you want to change the game, or build the browser version? See [CONTRIBUTING.md](CONTRIBUTING.md).

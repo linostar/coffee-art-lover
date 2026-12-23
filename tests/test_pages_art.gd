@@ -249,14 +249,14 @@ func test_calm_motion_keeps_the_station(t: TestContext) -> void:
 	_close(t)
 
 
-## Two columns and a row of buttons: the arrow keys must reach each one, and Tab too.
+## Two columns and two rows of buttons: the arrow keys must reach each one, and Tab too.
 func test_every_setting_can_be_reached_by_keyboard(t: TestContext) -> void:
 	await _open(t)
 	_main.open_settings()
 	await t.tree.process_frame
 	var panel := _main.get_node("%SettingsPanel") as Control
 	var buttons := panel.find_children("*", "BaseButton", true, false)
-	t.equal(buttons.size(), 9, "4 settings, 4 volumes and Back")
+	t.equal(buttons.size(), 13, "4 settings, 2 x 4 volumes and Back")
 	var first := t.tree.root.gui_get_focus_owner()
 	var by_arrows: Array[Control] = [first]
 	for from in by_arrows:

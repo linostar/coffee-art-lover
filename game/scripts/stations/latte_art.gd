@@ -231,6 +231,13 @@ func _station_advance(delta: float) -> void:
 	_refresh()
 
 
+## A full cup sounds a little higher.
+func loops() -> Dictionary[StringName, Vector2]:
+	if not _is_down or not _is_over_cup or _is_pen or _rules.is_full():
+		return {}
+	return {&"milk_pour": Vector2(1.0, lerpf(0.92, 1.1, _rules.fill))}
+
+
 ## The saucer is on the left of it.
 func _assist_place() -> Rect2:
 	return Rect2(360, 224, 240, 100)

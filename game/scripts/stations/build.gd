@@ -191,6 +191,13 @@ func _station_advance(delta: float) -> void:
 	_show()
 
 
+## A glass sounds higher when it fills.
+func loops() -> Dictionary[StringName, Vector2]:
+	if _flow <= 0.0 or level() >= 1.0:
+		return {}
+	return {&"glass_fill": Vector2(_flow, lerpf(0.85, 1.35, level()))}
+
+
 func _assist_values() -> Dictionary:
 	return {"layers_correct": _drink.layers.size(), "layers_total": _drink.layers.size()}
 

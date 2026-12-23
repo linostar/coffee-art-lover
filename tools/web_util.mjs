@@ -35,6 +35,7 @@ export async function serve(dir, { gpu = false } = {}) {
 
 // Opens the game and waits for its title screen. `start` is the page position of Start.
 // `problems` has every console, script and page error and every failed request.
+// `loudness()` is [the state of the audio, the largest sample of the last 0.7 s that goes to the speakers].
 export async function openGame(site, contextOptions) {
   const context = await site.browser.newContext(contextOptions);
   const page = await context.newPage();
@@ -55,6 +56,24 @@ export async function openGame(site, contextOptions) {
   };
   const cdp = await context.newCDPSession(page);
   game.touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y, id]) => ({ x, y, id })) });
+  await page.addInitScript(() => {
+    const connect = AudioNode.prototype.connect;
+    const meters = new Map();
+    AudioNode.prototype.connect = function (to, ...rest) {
+      if (to instanceof AudioDestinationNode) {
+        if (!meters.has(to.context)) meters.set(to.context, new AnalyserNode(to.context, { fftSize: 32768 }));
+        connect.call(this, meters.get(to.context));
+      }
+      return connect.call(this, to, ...rest);
+    };
+    window.loudness = () => {
+      const [[context, meter]] = meters;
+      const samples = new Float32Array(meter.fftSize);
+      meter.getFloatTimeDomainData(samples);
+      return [context.state, Math.max(...samples.map(Math.abs))];
+    };
+  });
+  game.loudness = () => page.evaluate(() => window.loudness());
   await page.goto(site.url, { timeout: TIMEOUT_MS });
   const ready = await game.waitFor('the "[Main] Ready" line', () =>
     game.logs.map((l) => l.match(/^\[Main\] Ready, Start at ([\d.]+) ([\d.]+)$/)).find(Boolean));

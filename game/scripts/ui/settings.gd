@@ -10,8 +10,9 @@ const VOLUMES: Array[String] = ["Off", "Low", "Medium", "High"]
 var assist := false
 var gentle := false
 var left_handed := false
-## An index in VOLUMES.
-var volume := 2
+## Both are an index in VOLUMES. The quiet room of the shop belongs to the sounds.
+var sounds := 2
+var music := 2
 ## Less motion that is only decoration (see Art.is_calm). Until the player chooses, it is what the
 ## browser says.
 var calm_motion := false:
@@ -49,10 +50,12 @@ func load_file() -> void:
 	for key: String in ["assist", "gentle", "left_handed", "calm_motion"]:
 		if saved.get(key) is bool:
 			set(key, saved[key])
-	# JSON has only floats.
-	var level: Variant = saved.get("volume")
-	if level is float and range(VOLUMES.size()).any(func(i: int) -> bool: return i == level):
-		volume = level
+	for key: String in ["sounds", "music"]:
+		# Before there was music, a file had one `volume` for all.
+		var level: Variant = saved.get(key, saved.get("volume"))
+		# JSON has only floats.
+		if level is float and range(VOLUMES.size()).any(func(i: int) -> bool: return i == level):
+			set(key, int(level as float))
 
 
 func save() -> void:
@@ -60,12 +63,14 @@ func save() -> void:
 	if file == null:
 		push_warning("Settings: cannot write %s (error %d)" % [path, FileAccess.get_open_error()])
 		return
-	var chosen := {"assist": assist, "gentle": gentle, "left_handed": left_handed, "volume": volume}
+	var chosen := {"assist": assist, "gentle": gentle, "left_handed": left_handed, "sounds": sounds, "music": music}
 	if _is_calm_chosen:
 		chosen["calm_motion"] = calm_motion
 	file.store_string(JSON.stringify(chosen))
 
 
-## There are no sounds yet. When they come, they play on the master bus.
-func apply_volume() -> void:
-	AudioServer.set_bus_volume_linear(0, volume / float(VOLUMES.size() - 1))
+func apply_volumes() -> void:
+	for bus: Array in [[&"SFX", sounds], [&"Ambience", sounds], [&"Music", music]]:
+		var index := AudioServer.get_bus_index(bus[0] as StringName)
+		AudioServer.set_bus_volume_linear(index, (bus[1] as int) / float(VOLUMES.size() - 1))
+		AudioServer.set_bus_mute(index, bus[1] == 0)

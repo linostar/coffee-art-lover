@@ -11,7 +11,8 @@ var settings: Settings
 @onready var _gentle: Button = %Gentle
 @onready var _left_handed: Button = %LeftHanded
 @onready var _calm_motion: Button = %CalmMotion
-@onready var _volumes: HBoxContainer = %Volumes
+## The rows of buttons, by the name of their setting.
+@onready var _volumes: Dictionary[StringName, HBoxContainer] = {&"sounds": %Sounds, &"music": %Music}
 
 
 func _ready() -> void:
@@ -22,18 +23,20 @@ func _ready() -> void:
 	_connect_toggle(_gentle, &"gentle")
 	_connect_toggle(_left_handed, &"left_handed")
 	_connect_toggle(_calm_motion, &"calm_motion")
-	var group := ButtonGroup.new()
-	for i in Settings.VOLUMES.size():
-		var button := Button.new()
-		button.name = "Volume%d" % i
-		button.accessibility_name = "Sound: " + Settings.VOLUMES[i]
-		button.custom_minimum_size = VOLUME_SIZE
-		button.toggle_mode = true
-		button.button_group = group
-		button.toggled.connect(_on_volume_toggled.bind(i))
-		_volumes.add_child(button)
-		button.owner = self
-		button.unique_name_in_owner = true
+	for key in _volumes:
+		var group := ButtonGroup.new()
+		var title := String(key).capitalize()
+		for i in Settings.VOLUMES.size():
+			var button := Button.new()
+			button.name = "%s%d" % [title, i]
+			button.accessibility_name = "%s: %s" % [title, Settings.VOLUMES[i]]
+			button.custom_minimum_size = VOLUME_SIZE
+			button.toggle_mode = true
+			button.button_group = group
+			button.toggled.connect(_on_volume_toggled.bind(key, i))
+			_volumes[key].add_child(button)
+			button.owner = self
+			button.unique_name_in_owner = true
 
 
 ## Shows the current settings.
@@ -42,7 +45,8 @@ func refresh() -> void:
 	_gentle.set_pressed_no_signal(settings.gentle)
 	_left_handed.set_pressed_no_signal(settings.left_handed)
 	_calm_motion.set_pressed_no_signal(settings.calm_motion)
-	(_volumes.get_child(settings.volume) as Button).set_pressed_no_signal(true)
+	for key in _volumes:
+		(_volumes[key].get_child(settings.get(key) as int) as Button).set_pressed_no_signal(true)
 	_write()
 
 
@@ -53,10 +57,10 @@ func _connect_toggle(button: Button, key: StringName) -> void:
 	button.draw.connect(_draw_box.bind(button))
 
 
-func _on_volume_toggled(is_on: bool, level: int) -> void:
+func _on_volume_toggled(is_on: bool, key: StringName, level: int) -> void:
 	if is_on:
-		settings.volume = level
-		settings.apply_volume()
+		settings.set(key, level)
+		settings.apply_volumes()
 		_changed()
 
 
@@ -64,15 +68,16 @@ func _changed() -> void:
 	settings.save()
 	_write()
 	# For tools/e2e_web.mjs.
-	print("[Settings] assist %s, gentle %s, left-handed %s, volume %d, calm motion %s" % [settings.assist, settings.gentle, settings.left_handed, settings.volume, settings.calm_motion])
+	print("[Settings] assist %s, gentle %s, left-handed %s, sounds %d, music %d, calm motion %s" % [settings.assist, settings.gentle, settings.left_handed, settings.sounds, settings.music, settings.calm_motion])
 
 
 func _write() -> void:
 	for row: Array in [[_assist, "Assist", settings.assist], [_gentle, "Gentle", settings.gentle], [_left_handed, "Left-handed", settings.left_handed], [_calm_motion, "Calm motion", settings.calm_motion]]:
 		(row[0] as Button).text = "%s: %s" % [row[1], "on" if row[2] else "off"]
-	for i in _volumes.get_child_count():
-		# The dot shows the choice without the colour.
-		(_volumes.get_child(i) as Button).text = ("• " if i == settings.volume else "") + Settings.VOLUMES[i]
+	for key in _volumes:
+		for i in Settings.VOLUMES.size():
+			# The dot shows the choice without the colour.
+			(_volumes[key].get_child(i) as Button).text = ("• " if i == settings.get(key) else "") + Settings.VOLUMES[i]
 
 
 ## A round piece of paper on the button, with a check mark when the setting is on.

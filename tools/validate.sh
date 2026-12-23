@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Validation gate: import, project check, all tests, the fixtures that prove both can fail,
+# Validation gate: sound files, import, project check, all tests, the fixtures that prove both can fail,
 # and a headless run of the main scene. Any ERROR or WARNING in a log fails.
 # Env: GODOT (binary), GODOT_TIMEOUT (seconds for each Godot call, default 300).
 set -euo pipefail
@@ -30,6 +30,10 @@ godot() {
 must_print() {
   if ! grep -q "$3" "$2" || grep -qE "ERROR|WARNING" "$2"; then fail "$1" "$2"; fi
 }
+
+# Only a comparison with the lock file: rendering needs lame and ffmpeg, this does not.
+python3 tools/audio/make.py --check >"$LOG_DIR/audio.log" 2>&1 || { cat "$LOG_DIR/audio.log" >&2; exit 1; }
+must_print "sounds and music" "$LOG_DIR/audio.log" "^audio: OK"
 
 # The project theme needs its font and its picture, so the first import of a fresh copy reports
 # them as missing. Only the second one must be clean.
@@ -78,5 +82,6 @@ done
 godot "$LOG_DIR/run.log" --path game --fixed-fps 60 --quit-after 120 || fail "main scene" "$LOG_DIR/run.log"
 must_print "main scene" "$LOG_DIR/run.log" "^\[Main\] Ready"
 
+echo "$(cat "$LOG_DIR/audio.log")"
 echo "$(grep "^check_project: OK" "$LOG_DIR/check.log"); $(grep "^run_tests: OK" "$LOG_DIR/tests.log"); $fixtures negative and control fixtures"
 echo "PASS validate"

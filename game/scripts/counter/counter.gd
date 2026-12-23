@@ -17,6 +17,9 @@ enum State { CLOSED, ARRIVING, ORDER, MAKING, READY, TASTING, RESULT }
 
 const ARRIVE_SECONDS := 0.7
 const TASTE_SECONDS := 1.0
+## From the cup on its saucer to the sip, and from star to star.
+const SIP_AFTER := 0.45
+const STAR_GAP := 0.28
 ## The station seeds are tested in this range.
 const STATION_SEEDS := 51
 ## From where the customer comes, and where the cup stands before and after it is served.
@@ -64,6 +67,8 @@ var _order: Order
 var _cup: Cup
 ## Seconds until something ends (ARRIVING, TASTING).
 var _wait := 0.0
+## The sounds of the stars, one after the other.
+var _star_sounds: Tween
 
 @onready var _shop: ShopArt = %Shop
 @onready var _front: Control = %Front
@@ -196,6 +201,7 @@ func _on_action() -> void:
 				_set_action("Next customer", true)
 				return
 			state = State.MAKING
+			Sound.music(&"making")
 			_front.hide()
 			_shop.hide()
 		State.READY:
@@ -205,6 +211,8 @@ func _on_action() -> void:
 			_customer.mood = Customer.Mood.DRINKING
 			_bubble.hide()
 			_picture.hide()
+			Sound.play(&"cup_down")
+			create_tween().tween_callback(Sound.play.bind(&"sip")).set_delay(SIP_AFTER)
 			_set_action("Next customer", false)
 		State.RESULT:
 			_next_customer()
@@ -218,6 +226,9 @@ func _next_customer() -> void:
 	_customer.modulate.a = 0.0
 	_words.text = "%s\n%s" % [GREETINGS[_number % GREETINGS.size()], _order.text]
 	_number += 1
+	if _star_sounds != null:
+		_star_sounds.kill()
+	Sound.play(&"door_bell")
 	_bubble.hide()
 	_result.hide()
 	_picture.hide()
@@ -229,6 +240,7 @@ func _next_customer() -> void:
 func _show_order() -> void:
 	state = State.ORDER
 	_wait = 0.0
+	Sound.music(&"counter")
 	_shop.show()
 	_front.show()
 	_bubble.show()
@@ -239,6 +251,8 @@ func _show_order() -> void:
 func _on_drink_finished(cup: Cup) -> void:
 	_cup = cup
 	state = State.READY
+	Sound.music(&"counter")
+	Sound.play(&"cup_down")
 	_shop.show()
 	_front.show()
 	_words.text = SMELLS[_number % SMELLS.size()]
@@ -263,6 +277,9 @@ func _show_result() -> void:
 	_customer.mood = Customer.Mood.HAPPY if stars == 3 else Customer.Mood.PLEASED if is_good else Customer.Mood.WAITING
 	_drink_name.text = Content.drink(_cup.drink_id).name
 	_stars.show_stars(stars)
+	_star_sounds = create_tween()
+	for star in stars:
+		_star_sounds.tween_callback(Sound.play.bind(StringName("star_%d" % (star + 1)))).set_delay(STAR_GAP if star > 0 else 0.0)
 	_notes.text = TasteWords.line(taste.notes)
 	_advice.text = words
 	_advice.visible = _advice.text != ""

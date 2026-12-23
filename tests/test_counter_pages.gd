@@ -434,7 +434,7 @@ func test_settings_apply_and_stay(t: TestContext) -> void:
 	t.check(not (_main.get_node("%PauseMenu") as Control).visible, "one page at a time")
 	for name: String in ["%Assist", "%Gentle", "%LeftHanded"]:
 		_button(name).button_pressed = true
-	_button("%Volume1").button_pressed = true
+	_button("%Sounds1").button_pressed = true
 	_press("%CloseSettings")
 	t.check((_main.get_node("%PauseMenu") as Control).visible, "back in the menu")
 	t.check(_button("%MenuSettings").has_focus(), "at the button that opened the settings")
@@ -444,12 +444,12 @@ func test_settings_apply_and_stay(t: TestContext) -> void:
 	t.check(_flow.station().assist_button() != null, "starts again with Assist")
 	t.near(_flow.tolerance_scale, 1.5, 0.0001, "Gentle")
 	t.check(_flow.left_handed, "left-handed")
-	t.check(AudioServer.get_bus_volume_linear(0) < 0.5, "a low volume")
+	t.check(AudioServer.get_bus_volume_linear(AudioServer.get_bus_index(&"SFX")) < 0.5, "a low volume")
 	t.tree.paused = false
 	_main.free()
 	await _load_main(t)
 	t.check(_main.settings.assist and _main.settings.gentle and _main.settings.left_handed, "all are saved")
-	t.equal(_main.settings.volume, 1, "the volume is saved")
+	t.equal([_main.settings.sounds, _main.settings.music], [1, 2], "the volumes are saved")
 	t.check(_flow.assist, "and used")
 	_close(t)
 
@@ -462,7 +462,7 @@ func test_settings_without_a_change_keep_the_station(t: TestContext) -> void:
 	_press("%MenuSettings")
 	for on: bool in [true, false]:
 		_button("%Assist").button_pressed = on
-	_button("%Volume3").button_pressed = true
+	_button("%Sounds3").button_pressed = true
 	_press("%CloseSettings")
 	_press("%Continue")
 	t.check(_flow.station() == station, "the station goes on")
@@ -478,14 +478,14 @@ func test_damaged_settings_give_the_defaults(t: TestContext) -> void:
 		settings.path = SETTINGS
 		settings.load_file()
 		var fresh := Settings.new()
-		t.equal([settings.assist, settings.gentle, settings.left_handed, settings.volume], [fresh.assist, fresh.gentle, fresh.left_handed, fresh.volume], "defaults for '%s'" % text)
+		t.equal([settings.assist, settings.gentle, settings.left_handed, settings.sounds, settings.music], [fresh.assist, fresh.gentle, fresh.left_handed, fresh.sounds, fresh.music], "defaults for '%s'" % text)
 	var half := FileAccess.open(SETTINGS, FileAccess.WRITE)
 	half.store_string("{\"assist\": true, \"volume\": \"x\"}")
 	half.close()
 	var kept := Settings.new()
 	kept.path = SETTINGS
 	kept.load_file()
-	t.check(kept.assist and kept.volume == Settings.new().volume, "a good value next to a bad one stays")
+	t.check(kept.assist and kept.sounds == Settings.new().sounds, "a good value next to a bad one stays")
 	DirAccess.remove_absolute(SETTINGS)
 
 

@@ -191,6 +191,18 @@ func _station_advance(delta: float) -> void:
 	_show()
 
 
+## The stream of the kettle (gentle for the bloom), the drops in the server, and the fresh coffee that bubbles.
+func loops() -> Dictionary[StringName, Vector2]:
+	var heard: Dictionary[StringName, Vector2] = {}
+	if _pouring:
+		heard[&"water_pour"] = Vector2(0.7, 1.12) if brew.water_g < brew.bloom_g else Vector2(1.0, 1.0)
+	if brew.level_g > 0.5:
+		heard[&"drip"] = Vector2(clampf(brew.level_g / 12.0, 0.2, 1.0), 1.0 + 0.1 * brew.water_g / marks[-1])
+	if brew.bubbling() > 0.02:
+		heard[&"bloom"] = Vector2(minf(brew.bubbling() * 1.5, 1.0), 1.0)
+	return heard
+
+
 ## The scale is on the left of it.
 func _assist_place() -> Rect2:
 	return Rect2(396, 224, 204, 100)

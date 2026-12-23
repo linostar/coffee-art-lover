@@ -42,6 +42,9 @@ const TASTE_COLORS: Dictionary[StringName, Color] = {
 const GRAIN_FINE := 4.0
 const GRAIN_COARSE := 25.0
 
+## How long a test grind can be heard. The result shows at once.
+const GRIND_SECONDS := 0.9
+
 var setting := 1
 
 var _ideal := 8
@@ -55,6 +58,8 @@ var _turned := 0.0
 var _shown := 1.0
 var _flash := 0.0
 var _pop := 1.0
+## The rest of the sound of a test grind.
+var _grinding := 0.0
 
 ## The live parts of the picture. The grinder and the paper card are baked in game/art/grind.webp
 ## (tools/paint/under_grind.gdshader), at the places of DIAL_CENTER and SCALE_RECT.
@@ -105,6 +110,7 @@ func _station_begin(params: Dictionary) -> void:
 	_is_filter = &"v60" in drink.steps
 	_ideal = bean.grind_filter if _is_filter else bean.grind_espresso
 	_tests.clear()
+	_grinding = 0.0
 	_turning = false
 	_flash = 0.0
 	_pop = 1.0
@@ -178,11 +184,13 @@ func _run_test() -> void:
 		return
 	_tests.append(setting)
 	_pop = 0.0
+	_grinding = GRIND_SECONDS
 	feedback.emit(&"test_grind")
 	_refresh()
 
 
 func _station_advance(delta: float) -> void:
+	_grinding = maxf(_grinding - delta, 0.0)
 	if is_equal_approx(_shown, setting) and _flash == 0.0 and _pop == 1.0:
 		return
 	_shown = lerpf(_shown, setting, 1.0 - exp(-22.0 * delta))
@@ -191,6 +199,14 @@ func _station_advance(delta: float) -> void:
 	_flash = move_toward(_flash, 0.0, delta * 3.0)
 	_pop = move_toward(_pop, 1.0, delta * 2.0)
 	queue_redraw()
+
+
+## A fine grind is higher. The motor starts and stops with a small slide.
+func loops() -> Dictionary[StringName, Vector2]:
+	if _grinding <= 0.0:
+		return {}
+	var speed := 1.0 - 0.35 * maxf(1.0 - (GRIND_SECONDS - _grinding) / 0.12, 1.0 - minf(_grinding / 0.2, 1.0))
+	return {&"grinder": Vector2(1.0, speed * lerpf(1.3, 0.78, inverse_lerp(Extraction.SETTING_MIN, Extraction.SETTING_MAX, _tests[-1])))}
 
 
 func _assist_values() -> Dictionary:

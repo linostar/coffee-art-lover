@@ -20,6 +20,11 @@ enum Phase { READY, POURING, DONE }
 ## How the water runs through the coffee. The words, the shape and the colour of the stream all
 ## come from this one value, see _flow_of.
 enum Flow { GUSH, FAST, EVEN, SLOW, DRIP }
+## The loop of each stream, how much of it and how high (see loops()).
+const STREAM_SOUNDS: Dictionary[Flow, Array] = {
+	Flow.GUSH: [&"stream_gush", 1.0, 0.95], Flow.FAST: [&"stream_gush", 0.75, 1.1], Flow.EVEN: [&"stream_even", 1.0, 1.0],
+	Flow.SLOW: [&"stream_thin", 1.0, 1.2], Flow.DRIP: [&"stream_thin", 0.85, 0.85],
+}
 
 ## Wide enough for a player who reads the middle of the crema as the level, as the text says, and
 ## presses 0.4 s late. Not wider: with a good grind this is also the end of the 25 to 30 s.
@@ -122,6 +127,17 @@ func _ready() -> void:
 
 func is_pouring() -> bool:
 	return _phase == Phase.POURING
+
+
+## The machine, and the coffee: it is higher when the glass fills.
+func loops() -> Dictionary[StringName, Vector2]:
+	var heard: Dictionary[StringName, Vector2] = {}
+	if is_pouring():
+		heard[&"pump"] = Vector2(1.0, 1.0)
+		if yield_g > 0.0:
+			var sound: Array = STREAM_SOUNDS[flow]
+			heard[sound[0]] = Vector2(sound[1] as float, (sound[2] as float) * (1.0 + 0.12 * yield_g / _target_g))
+	return heard
 
 
 ## 0 is dark, 1 is golden, 2 is blond. The golden zone is 0.5 to 1.5. A shot that is good, or

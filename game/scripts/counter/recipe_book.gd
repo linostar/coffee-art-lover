@@ -68,6 +68,8 @@ func page_count() -> int:
 
 func _show_page(index: int) -> void:
 	_index = posmod(index, _pages.size())
+	if is_visible_in_tree():
+		Sound.play(&"page")
 	for old in _page.get_children():
 		_page.remove_child(old)
 		old.queue_free()

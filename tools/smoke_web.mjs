@@ -2,6 +2,7 @@
 // Desktop: a mouse click. Phone in landscape: turned to portrait and back, a touchend that the
 // browser loses, then a tap. Start must be pressed exactly once. It fails on any page error,
 // console error, script error, failed request, missing touch CSS or blank canvas.
+// Before the first touch there is silence, and after it the page gives real sound to the speakers.
 // Only a debug export reports GDScript runtime errors, so build_web.sh gives both builds.
 // Usage: node tools/smoke_web.mjs <build dir>...   Screenshots: build/smoke/<build dir name>-*.png
 import { mkdir, rm } from 'node:fs/promises';
@@ -58,6 +59,8 @@ async function smoke(site, build, run, options) {
       return [style.touchAction, style.overscrollBehavior, style.userSelect].join();
     });
     assert(css === 'none,none,none', `touch CSS is not applied: ${css}`);
+    const [, before] = await game.loudness();
+    assert(before === 0, `sound before the first input (${before})`);
     if (options.hasTouch) {
       await phoneTrouble(game, shot);
       assert(presses() === 0, 'a lost touchend pressed Start');
@@ -69,6 +72,12 @@ async function smoke(site, build, run, options) {
     }
     await waitFor('Start to answer', () => presses() > 0);
     await waitFor('the first customer', () => logs.some((l) => l.startsWith('[Counter] order ')));
+    // The door bell comes at once, and the music fades in.
+    const [state, loud] = await waitFor('sound after the first input', async () => {
+      const heard = await game.loudness();
+      return heard[1] > 0.02 && heard;
+    });
+    assert(state === 'running' && loud < 1, `the audio is ${state}, with a peak of ${loud}`);
     // Errors need a moment to arrive.
     await page.waitForTimeout(500);
     await shot('started');

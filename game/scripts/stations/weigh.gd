@@ -114,6 +114,7 @@ func _station_advance(delta: float) -> void:
 		_speed = 0.0
 		_moving = false
 		_status.text = _verdict()
+		feedback.emit(&"scale_settled")
 	queue_redraw()
 
 

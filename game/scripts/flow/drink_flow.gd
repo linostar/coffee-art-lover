@@ -25,6 +25,20 @@ const TRANSITION := 0.9
 const FADE := 0.12
 ## A slow frame (a scene loads) counts as this much, so the transition is always seen.
 const FRAME_MAX := 0.05
+## The effect (see Sound) for each cue of the stations. "" is a cue that says nothing new to the ear: a loop
+## already does (Station.loops()), or the button that sent it.
+const SOUNDS: Dictionary[StringName, StringName] = {
+	&"station_success": &"good", &"station_sloppy": &"not_yet",
+	&"card_select": &"card", &"customer_smell": &"smell",
+	&"beans_drop": &"beans_drop", &"beans_back": &"beans_back", &"scale_settled": &"scale",
+	&"dial_click": &"dial", &"test_grind": &"",
+	&"clump_broken": &"clump", &"tamper_down": &"tamper",
+	&"shot_start": &"shot_start", &"shot_stop": &"shot_stop",
+	&"steam_off": &"steam_stop", &"steam_miss": &"", &"steam_splutter": &"", &"steam_hiss": &"", &"steam_roll": &"", &"steam_screech": &"",
+	&"milk_pour": &"", &"pen_down": &"pen",
+	&"pour_start": &"", &"pour_stop": &"drops", &"water_high": &"water_high", &"fault_shown": &"",
+	&"ice_clink": &"ice", &"jug_pick": &"jug", &"glass_empty": &"glass_empty",
+}
 
 ## All three are for the stations that start after the change. restart_step() uses them at once.
 var assist := false
@@ -43,6 +57,8 @@ var _index := 0
 var _screen: Control
 ## The rest of the transition, 0 when there is none.
 var _left := 0.0
+## The loops of the station that were on in the last frame.
+var _loops: Array[StringName] = []
 ## All stations, without their pictures.
 var _scenes: Array[PackedScene] = []
 
@@ -125,7 +141,13 @@ func current_step() -> StringName:
 	return _drink.steps[_index] if _drink != null and _index < _drink.steps.size() else &""
 
 
+func _exit_tree() -> void:
+	_play_loops({})
+
+
 func _process(delta: float) -> void:
+	if station() != null:
+		_play_loops(station().loops())
 	if _left <= 0.0:
 		return
 	_left -= minf(delta, FRAME_MAX)
@@ -175,7 +197,23 @@ func _end_transition() -> void:
 	print("[Flow] ready %s" % (&"milk" if _screen == _milk_choice else current_step()))
 
 
+## What the station does now can be heard, and what it does no more is silent.
+func _play_loops(now: Dictionary[StringName, Vector2]) -> void:
+	for id in _loops:
+		if not now.has(id):
+			Sound.loop(id, 0.0)
+	for id in now:
+		Sound.loop(id, now[id].x, now[id].y)
+	_loops = now.keys()
+
+
+func _on_feedback(cue: StringName) -> void:
+	if SOUNDS.get(cue, &"") != &"":
+		Sound.play(SOUNDS[cue])
+
+
 func _leave_screen() -> void:
+	_play_loops({})
 	if _screen == _milk_choice:
 		_milk_choice.hide()
 	elif _screen != null:
@@ -210,6 +248,7 @@ func _enter_station(step: StringName) -> void:
 	next.set_anchors_preset(Control.PRESET_FULL_RECT)
 	next.assist = assist
 	next.tolerance_scale = tolerance_scale
+	next.feedback.connect(_on_feedback)
 	next.finished.connect(_on_station_finished)
 	_stage.add_child(next)
 	next.begin(_params(step))
