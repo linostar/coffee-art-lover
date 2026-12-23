@@ -1,5 +1,5 @@
 // Shared by all underpaintings. Units are the 1280x720 stage. y points down. Light: upper left.
-// The colours are the palette of docs/art-direction.md. Shapes are distances: below 0 is inside.
+// The colours are the palette of the game (`Art`). Shapes are distances: below 0 is inside.
 uniform vec2 origin = vec2(-160.0, -120.0);
 uniform vec2 extent = vec2(1600.0, 960.0);
 

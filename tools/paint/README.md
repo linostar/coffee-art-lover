@@ -1,6 +1,6 @@
 # The painter
 
-It bakes the pictures of `game/art/`. The rules of the look are in `docs/art-direction.md`.
+It bakes the pictures of `game/art/`.
 
 ```sh
 tools/paint/paint.sh            # all pictures, about 10 seconds

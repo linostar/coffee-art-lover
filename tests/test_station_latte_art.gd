@@ -1053,7 +1053,7 @@ func test_causes_that_look_alike(t: TestContext) -> void:
 
 # --- The painted look ---
 
-## Section 7 of docs/art-direction.md: the header and the corners are free, the main button is at the lower right.
+## The layout: the header and the corners are free, the main button is at the lower right.
 func test_the_layout_of_every_station(t: TestContext) -> void:
 	var station := _station(t, {"art": "heart"})
 	var instruction := station.get_node("%Instruction") as Label

@@ -10,7 +10,7 @@ const LONG_FRAME := 1.0 / 20.0
 const IN_HISS := 0.05
 const IN_ROLL := 0.2
 const SIDE := 0.5
-## docs/reviews/3D1-build.md has the numbers for 200 players at 60 frames per second.
+## Enough players for a stable share, and still fast.
 const HUMANS := 40
 const HUMAN_FRAME := 1.0 / 30.0
 
@@ -769,7 +769,7 @@ func test_human_like_players(t: TestContext) -> void:
 			t.check(good >= (group[2] as float), "%s, %s: %d %% reach 0.75" % [group[0], _name(params), roundi(good * 100.0)])
 
 
-## The first-time player of the review (docs/reviews/3D1.md): reads each new line before it obeys
+## The first-time player : reads each new line before it obeys
 ## it, sees all late, and has an unsteady hand. Unlike Human, it does what the words say.
 class Reader:
 	var rng := RandomNumberGenerator.new()
@@ -851,7 +851,7 @@ func test_first_time_readers(t: TestContext) -> void:
 
 # --- The painted look ---
 
-## Section 7 of docs/art-direction.md: the header and the corners are free, the main button is at the lower right.
+## The layout: the header and the corners are free, the main button is at the lower right.
 func test_the_layout_of_every_station(t: TestContext) -> void:
 	var station := _station(t)
 	var instruction := station.get_node("%Instruction") as Label

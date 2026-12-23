@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## The record tells what the player tried: many turns in one layer can be a rosetta, two or more
 ## layers can be a tulip, one still layer can be a heart. The picture decides if it worked. The
-## limits come from pours with different hands, named by eye: docs/reviews/3D2-build.md.
+## limits come from pours with different hands, named by eye.
 
 const HEART := "heart"
 const TULIP := "tulip"

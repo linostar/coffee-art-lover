@@ -1,6 +1,6 @@
 class_name Art
 extends RefCounted
-## The painted look, for every screen. The rules of the look are in docs/art-direction.md, and
+## The painted look, for every screen.
 ## tools/paint/README.md says how to bake a picture.
 ##
 ## A painted screen has, from back to front:

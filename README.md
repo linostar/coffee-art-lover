@@ -1,7 +1,7 @@
 # Coffee Art Lover
 
 A cosy 2D coffee shop game. You make each drink from bean to cup, and each step is a small puzzle.
-It runs in desktop and mobile browsers, in landscape. The design is in `docs/spec.md`, and the build contract is in `docs/plan.md`.
+It runs in desktop and mobile browsers, in landscape.
 
 You need Godot 4.7.1 with its web export templates. The web test also needs Node and Google Chrome.
 Run all commands from this folder.

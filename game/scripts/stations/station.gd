@@ -158,8 +158,8 @@ func _station_advance(_delta: float) -> void:
 	pass
 
 
-## The Assist button, from the middle of the station. It is the place of the main button (section 7 of
-## docs/art-direction.md). A station with a smaller main button gives the place of that one.
+## The Assist button, from the middle of the station. It is the place of the main
+## button. A station with a smaller main button gives the place of that one.
 func _assist_place() -> Rect2:
 	return Rect2(180, 224, 420, 100)
 
