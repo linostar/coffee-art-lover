@@ -1,0 +1,3 @@
+res://scenes/stations/pour.tscn: 'Backdrop' (ColorRect) takes the touches from the station
+res://scenes/stations/pour.tscn: 'Box/Deep' (Panel) takes the touches from the station
+res://scenes/stations/pour.tscn: 'MadeInBegin' (Panel) takes the touches from the station

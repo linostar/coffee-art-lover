@@ -1,0 +1,245 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/counter/counter.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/counter/shop_art.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/counter/customer.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/counter/cup_picture.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/counter/star_row.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/counter/hud_button.gd" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/flow/drink_flow.tscn" id="7"]
+[ext_resource type="Script" path="res://scripts/counter/bubble_tail.gd" id="8"]
+[ext_resource type="Script" path="res://scripts/ui/card_shadow.gd" id="9"]
+
+[sub_resource type="InputEventAction" id="cancel"]
+action = &"ui_cancel"
+pressed = true
+
+[sub_resource type="Shortcut" id="escape"]
+events = [SubResource("cancel")]
+
+[node name="Counter" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Shop" type="Control" parent="." node_paths=PackedStringArray("front")]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("2")
+front = NodePath("../OnCounter")
+
+[node name="Front" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Stage" type="Control" parent="Front"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -640.0
+offset_top = -360.0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+
+[node name="Customer" type="Control" parent="Front/Stage"]
+unique_name_in_owner = true
+clip_contents = true
+layout_mode = 0
+offset_left = 170.0
+offset_top = 60.0
+offset_right = 550.0
+offset_bottom = 500.0
+mouse_filter = 2
+script = ExtResource("3")
+
+[node name="Bubble" type="PanelContainer" parent="Front/Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 560.0
+offset_top = 118.0
+offset_right = 1030.0
+offset_bottom = 178.0
+mouse_filter = 2
+
+[node name="Words" type="Label" parent="Front/Stage/Bubble"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+accessibility_live = 1
+autowrap_mode = 3
+
+[node name="Tail" type="Control" parent="Front/Stage/Bubble"]
+show_behind_parent = false
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("8")
+
+[node name="Result" type="PanelContainer" parent="Front/Stage"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_left = 538.0
+offset_top = 84.0
+offset_right = 1264.0
+offset_bottom = 582.0
+mouse_filter = 2
+
+[node name="Shadow" type="Control" parent="Front/Stage/Result"]
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("9")
+
+[node name="Card" type="VBoxContainer" parent="Front/Stage/Result"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Row" type="HBoxContainer" parent="Front/Stage/Result/Card"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/separation = 20
+
+[node name="CupSpace" type="Control" parent="Front/Stage/Result/Card/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(256, 230)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Column" type="VBoxContainer" parent="Front/Stage/Result/Card/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="DrinkName" type="Label" parent="Front/Stage/Result/Card/Row/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Sign"
+theme_override_font_sizes/font_size = 60
+
+[node name="Stars" type="Control" parent="Front/Stage/Result/Card/Row/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 60)
+layout_mode = 2
+mouse_filter = 2
+accessibility_live = 1
+script = ExtResource("5")
+
+[node name="Notes" type="Label" parent="Front/Stage/Result/Card/Row/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+autowrap_mode = 3
+
+[node name="AdviceLine" type="Control" parent="Front/Stage/Result/Card"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Advice" type="Label" parent="Front/Stage/Result/Card"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ReactionLine" type="Control" parent="Front/Stage/Result/Card"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Reaction" type="Label" parent="Front/Stage/Result/Card"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Cup" type="Control" parent="Front/Stage"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_left = 500.0
+offset_top = 330.0
+offset_right = 740.0
+offset_bottom = 570.0
+mouse_filter = 2
+script = ExtResource("4")
+
+[node name="Action" type="Button" parent="Front/Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 470.0
+offset_top = 602.0
+offset_right = 810.0
+offset_bottom = 698.0
+theme_override_font_sizes/font_size = 36
+text = "Make it"
+accessibility_name = "Make it"
+
+[node name="OnCounter" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -640.0
+offset_top = -360.0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+
+[node name="DrinkFlow" parent="." instance=ExtResource("7")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[node name="Hud" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="MenuButton" type="Button" parent="Hud"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 80)
+layout_mode = 0
+offset_right = 80.0
+offset_bottom = 80.0
+accessibility_name = "Menu"
+script = ExtResource("6")
+shortcut = SubResource("escape")
+shortcut_in_tooltip = false
+
+[node name="BookButton" type="Button" parent="Hud"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 80)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -80.0
+offset_bottom = 80.0
+accessibility_name = "Recipe book"
+script = ExtResource("6")
+symbol = 1

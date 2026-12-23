@@ -1,0 +1,13 @@
+perf vsync cpu/1 idle: frames 179, over 20 ms 0, frame ms {"mean":16.68,"p50":16.7,"p95":18.2,"p99":18.5,"max":18.6}, main thread ms {"mean":0.95,"p50":0.9,"p95":1.5,"p99":3.1,"max":3.8}
+perf vsync cpu/1 pour: frames 360, over 20 ms 0, frame ms {"mean":16.66,"p50":16.7,"p95":18.2,"p99":18.5,"max":18.6}, main thread ms {"mean":1.36,"p50":1.3,"p95":2.1,"p99":3.6,"max":5.6}
+perf vsync cpu/1 steam: frames 353, over 20 ms 0, frame ms {"mean":16.67,"p50":16.7,"p95":18.2,"p99":18.6,"max":18.8}, main thread ms {"mean":2.37,"p50":2.2,"p95":3.6,"p99":4.6,"max":8.4}
+perf vsync cpu/4 idle: frames 179, over 20 ms 0, frame ms {"mean":16.67,"p50":16.7,"p95":17.5,"p99":18.1,"max":18.5}, main thread ms {"mean":1.75,"p50":1.6,"p95":3,"p99":4.1,"max":4.8}
+perf vsync cpu/4 pour: frames 355, over 20 ms 1, frame ms {"mean":16.66,"p50":16.7,"p95":17.8,"p99":18.2,"max":23.6}, main thread ms {"mean":2.97,"p50":2.9,"p95":3.9,"p99":4.5,"max":8.5}
+perf vsync cpu/4 steam: frames 354, over 20 ms 1, frame ms {"mean":16.67,"p50":16.7,"p95":17.6,"p99":18.3,"max":20.6}, main thread ms {"mean":3.01,"p50":3,"p95":4.2,"p99":4.7,"max":11.4}
+perf uncapped cpu/1 idle: frames 1459, over 20 ms 0, frame ms {"mean":2.06,"p50":2,"p95":3.4,"p99":4.3,"max":5.8}, main thread ms {"mean":1.98,"p50":2,"p95":3.3,"p99":4.3,"max":5.6}
+perf uncapped cpu/1 pour: frames 2726, over 20 ms 0, frame ms {"mean":2.1,"p50":2.1,"p95":3.6,"p99":4.7,"max":11.9}, main thread ms {"mean":2,"p50":2,"p95":3.4,"p99":4.6,"max":7}
+perf uncapped cpu/1 steam: frames 3098, over 20 ms 0, frame ms {"mean":1.87,"p50":1.9,"p95":3.3,"p99":4.4,"max":6.7}, main thread ms {"mean":1.76,"p50":1.8,"p95":3.1,"p99":4.2,"max":4.7}
+perf uncapped cpu/4 idle: frames 1462, over 20 ms 0, frame ms {"mean":2.05,"p50":2,"p95":3.4,"p99":3.9,"max":7.7}, main thread ms {"mean":1.95,"p50":1.9,"p95":3.3,"p99":3.8,"max":4.9}
+perf uncapped cpu/4 pour: frames 2615, over 20 ms 1, frame ms {"mean":2.18,"p50":2.1,"p95":3.5,"p99":4.3,"max":26.2}, main thread ms {"mean":2.02,"p50":1.9,"p95":3.3,"p99":4.1,"max":12}
+perf uncapped cpu/4 steam: frames 2910, over 20 ms 0, frame ms {"mean":2,"p50":1.9,"p95":3.4,"p99":3.9,"max":16.1}, main thread ms {"mean":1.8,"p50":1.7,"p95":3.1,"p99":3.6,"max":7}
+PASS

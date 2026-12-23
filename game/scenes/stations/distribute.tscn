@@ -1,0 +1,109 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/stations/distribute.gd" id="1"]
+
+[node name="Distribute" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Basket" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="Trails" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="Clumps" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="Tool" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="Instruction" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -550.0
+offset_top = -326.0
+offset_right = 550.0
+offset_bottom = -282.0
+theme_override_font_sizes/font_size = 28
+text = "Comb every clump in one stroke"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Stroke" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -600.0
+offset_top = -130.0
+offset_right = -400.0
+offset_bottom = -30.0
+theme_override_font_sizes/font_size = 28
+text = "Stroke left"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ClumpsLeft" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 400.0
+offset_top = -130.0
+offset_right = 600.0
+offset_bottom = -30.0
+theme_override_font_sizes/font_size = 28
+text = "Clumps left"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Retry" type="Button" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -600.0
+offset_top = 224.0
+offset_right = -300.0
+offset_bottom = 324.0
+text = "Try again"
+accessibility_name = "Try again"
+
+[node name="Done" type="Button" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 180.0
+offset_top = 224.0
+offset_right = 600.0
+offset_bottom = 324.0
+theme_override_font_sizes/font_size = 34
+text = "Done"
+accessibility_name = "Done"

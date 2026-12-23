@@ -1,0 +1,23 @@
+[
+	{
+		"id": "yirgacheffe", "name": "Ethiopia Yirgacheffe", "origin": "Ethiopia",
+		"process": "washed", "roast": "light", "grade": 3,
+		"notes": ["floral", "citrus", "black tea"],
+		"grind_espresso": 6, "grind_filter": 13, "price": 14,
+		"description": "Grown high in the hills of southern Ethiopia. It smells of flowers, and the cup is light and bright, like tea with lemon."
+	},
+	{
+		"id": "brazil", "name": "Brazil", "origin": "Brazil",
+		"process": "natural", "roast": "medium", "grade": 1,
+		"notes": ["brown sugar", "chocolate", "nutmeg"],
+		"grind_espresso": 9, "grind_filter": 15, "price": 8,
+		"description": "The coffee cherries dry whole in the sun, which makes the cup sweet and full. An easy bean to like, with little acidity."
+	},
+	{
+		"id": "house", "name": "House blend", "origin": "Several countries",
+		"process": "blend", "roast": "medium-dark", "grade": 2,
+		"notes": ["chocolate", "hazelnut", "caramel"],
+		"grind_espresso": 8, "grind_filter": 14, "price": 10,
+		"description": "Our own mix of beans, made to taste the same every day. It is round and nutty, and it goes very well with milk."
+	}
+]

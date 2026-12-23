@@ -1,0 +1,108 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/stations/extract.gd" id="1"]
+
+[node name="Extract" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Stage" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -640.0
+offset_top = -360.0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+
+[node name="Instruction" type="Label" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 90.0
+offset_top = 34.0
+offset_right = 1190.0
+offset_bottom = 78.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Shot" type="Label" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 560.0
+offset_top = 112.0
+offset_right = 1210.0
+offset_bottom = 152.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 0
+vertical_alignment = 1
+
+[node name="Readout" type="HBoxContainer" parent="Stage"]
+layout_mode = 0
+offset_left = 560.0
+offset_top = 146.0
+offset_right = 1210.0
+offset_bottom = 230.0
+mouse_filter = 2
+theme_override_constants/separation = 24
+
+[node name="Time" type="Label" parent="Stage/Readout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 60
+text = "0 s"
+
+[node name="Good" type="Label" parent="Stage/Readout"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 28
+text = "Good: 25 to 30 s"
+
+[node name="Weight" type="Label" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 109.0
+offset_top = 578.0
+offset_right = 260.0
+offset_bottom = 640.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.984, 0.945, 0.871, 1)
+theme_override_font_sizes/font_size = 44
+text = "0.0 g"
+vertical_alignment = 1
+
+[node name="Message" type="Label" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 560.0
+offset_top = 376.0
+offset_right = 1210.0
+offset_bottom = 536.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 30
+horizontal_alignment = 0
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="Action" type="Button" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 820.0
+offset_top = 584.0
+offset_right = 1240.0
+offset_bottom = 684.0
+theme_override_font_sizes/font_size = 34
+text = "Start the shot"

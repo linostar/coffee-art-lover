@@ -1,0 +1,5 @@
+/build/
+/spike/build/
+node_modules/
+.godot/
+.DS_Store

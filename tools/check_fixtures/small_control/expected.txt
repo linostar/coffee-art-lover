@@ -1,0 +1,2 @@
+res://scenes/part.tscn: interactive Control 'Narrow' is 79x120, smaller than 80x80
+res://scenes/part.tscn: interactive Control 'Low' is 120x79, smaller than 80x80

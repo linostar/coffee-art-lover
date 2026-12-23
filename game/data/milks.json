@@ -1,0 +1,4 @@
+[
+	{"id": "whole", "name": "Whole milk", "dairy": true, "foam": 1.0, "price": 3},
+	{"id": "oat", "name": "Oat milk", "dairy": false, "foam": 0.8, "price": 5}
+]

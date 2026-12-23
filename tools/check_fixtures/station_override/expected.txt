@@ -1,0 +1,3 @@
+res://scripts/stations/bad.gd: overrides _process
+res://scripts/stations/bad.gd: overrides _gui_input
+res://scripts/stations/worse.gd: overrides _process

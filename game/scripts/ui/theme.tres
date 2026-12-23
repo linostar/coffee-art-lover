@@ -1,0 +1,103 @@
+[gd_resource type="Theme" format=3]
+
+[ext_resource type="FontFile" path="res://fonts/AveriaSerifLibre-Bold.ttf" id="text"]
+[ext_resource type="FontFile" path="res://fonts/CaveatBrush-Regular.ttf" id="sign"]
+[ext_resource type="Texture2D" path="res://art/ui.webp" id="ui"]
+
+[sub_resource type="StyleBoxTexture" id="button"]
+content_margin_left = 24.0
+content_margin_top = 12.0
+content_margin_right = 24.0
+content_margin_bottom = 12.0
+texture = ExtResource("ui")
+texture_margin_left = 38.0
+texture_margin_top = 38.0
+texture_margin_right = 38.0
+texture_margin_bottom = 38.0
+expand_margin_left = 3.0
+expand_margin_top = 3.0
+expand_margin_right = 3.0
+expand_margin_bottom = 3.0
+region_rect = Rect2(5, 5, 650, 158)
+
+[sub_resource type="StyleBoxTexture" id="button_pressed"]
+content_margin_left = 24.0
+content_margin_top = 12.0
+content_margin_right = 24.0
+content_margin_bottom = 12.0
+texture = ExtResource("ui")
+texture_margin_left = 38.0
+texture_margin_top = 38.0
+texture_margin_right = 38.0
+texture_margin_bottom = 38.0
+expand_margin_left = 3.0
+expand_margin_top = 3.0
+expand_margin_right = 3.0
+expand_margin_bottom = 3.0
+region_rect = Rect2(5, 185, 650, 158)
+
+[sub_resource type="StyleBoxTexture" id="button_disabled"]
+content_margin_left = 24.0
+content_margin_top = 12.0
+content_margin_right = 24.0
+content_margin_bottom = 12.0
+texture = ExtResource("ui")
+texture_margin_left = 38.0
+texture_margin_top = 38.0
+texture_margin_right = 38.0
+texture_margin_bottom = 38.0
+expand_margin_left = 3.0
+expand_margin_top = 3.0
+expand_margin_right = 3.0
+expand_margin_bottom = 3.0
+region_rect = Rect2(5, 365, 650, 158)
+
+[sub_resource type="StyleBoxTexture" id="paper"]
+content_margin_left = 30.0
+content_margin_top = 22.0
+content_margin_right = 30.0
+content_margin_bottom = 22.0
+texture = ExtResource("ui")
+texture_margin_left = 45.0
+texture_margin_top = 45.0
+texture_margin_right = 45.0
+texture_margin_bottom = 45.0
+expand_margin_left = 4.0
+expand_margin_top = 4.0
+expand_margin_right = 4.0
+expand_margin_bottom = 4.0
+region_rect = Rect2(682, 6, 258, 258)
+
+[sub_resource type="StyleBoxTexture" id="focus"]
+texture = ExtResource("ui")
+texture_margin_left = 54.0
+texture_margin_top = 54.0
+texture_margin_right = 54.0
+texture_margin_bottom = 54.0
+expand_margin_left = 12.0
+expand_margin_top = 12.0
+expand_margin_right = 12.0
+expand_margin_bottom = 12.0
+region_rect = Rect2(680, 290, 260, 158)
+draw_center = false
+
+[resource]
+default_font = ExtResource("text")
+default_font_size = 28
+Button/colors/font_color = Color(0.984, 0.945, 0.871, 1)
+Button/colors/font_disabled_color = Color(0.314, 0.188, 0.125, 1)
+Button/colors/font_focus_color = Color(0.984, 0.945, 0.871, 1)
+Button/colors/font_hover_color = Color(0.984, 0.945, 0.871, 1)
+Button/colors/font_hover_pressed_color = Color(0.984, 0.945, 0.871, 1)
+Button/colors/font_pressed_color = Color(0.984, 0.945, 0.871, 1)
+Button/styles/disabled = SubResource("button_disabled")
+Button/styles/focus = SubResource("focus")
+Button/styles/hover = SubResource("button")
+Button/styles/hover_pressed = SubResource("button_pressed")
+Button/styles/normal = SubResource("button")
+Button/styles/pressed = SubResource("button_pressed")
+Label/colors/font_color = Color(0.2, 0.098039, 0.058824, 1)
+Panel/styles/panel = SubResource("paper")
+PanelContainer/styles/panel = SubResource("paper")
+Sign/base_type = &"Label"
+Sign/fonts/font = ExtResource("sign")

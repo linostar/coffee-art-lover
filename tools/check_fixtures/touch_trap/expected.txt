@@ -1,0 +1,22 @@
+res://scenes/traps.tscn: 'HSlider' (HSlider) does not react to touch
+res://scenes/traps.tscn: 'VSlider' (VSlider) does not react to touch
+res://scenes/traps.tscn: 'HScrollBar' (HScrollBar) does not react to touch
+res://scenes/traps.tscn: 'VScrollBar' (VScrollBar) does not react to touch
+res://scenes/traps.tscn: 'SpinBox' (SpinBox) does not react to touch
+res://scenes/traps.tscn: 'ItemList' (ItemList) does not react to touch
+res://scenes/traps.tscn: 'Tree' (Tree) does not react to touch
+res://scenes/traps.tscn: 'TabBar' (TabBar) does not react to touch
+res://scenes/traps.tscn: 'TabContainer' (TabContainer) does not react to touch
+res://scenes/traps.tscn: 'LineEdit' (LineEdit) does not react to touch
+res://scenes/traps.tscn: 'TextEdit' (TextEdit) does not react to touch
+res://scenes/traps.tscn: 'CodeEdit' (CodeEdit) does not react to touch
+res://scenes/traps.tscn: 'ColorPicker' (ColorPicker) does not react to touch
+res://scenes/traps.tscn: 'ColorPickerButton' (ColorPickerButton) does not react to touch
+res://scenes/traps.tscn: 'OptionButton' (OptionButton) does not react to touch
+res://scenes/traps.tscn: 'MenuButton' (MenuButton) does not react to touch
+res://scenes/traps.tscn: 'MenuBar' (MenuBar) does not react to touch
+res://scenes/traps.tscn: 'FoldableContainer' (FoldableContainer) does not react to touch
+res://scenes/traps.tscn: 'ScrollContainer' (ScrollContainer) does not react to touch
+res://scenes/traps.tscn: 'HSplitContainer' (HSplitContainer) does not react to touch
+res://scenes/traps.tscn: 'VSplitContainer' (VSplitContainer) does not react to touch
+res://scripts/maker.gd: makes a HSlider, which does not react to touch

@@ -1,0 +1,130 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/counter/recipe_book.gd" id="1"]
+
+[sub_resource type="InputEventAction" id="cancel"]
+action = &"ui_cancel"
+pressed = true
+
+[sub_resource type="Shortcut" id="escape"]
+events = [SubResource("cancel")]
+
+[node name="RecipeBook" type="Control"]
+process_mode = 3
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Stage" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -640.0
+offset_top = -360.0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+
+[node name="Side" type="VBoxContainer" parent="Stage"]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 40.0
+offset_right = 262.0
+offset_bottom = 680.0
+mouse_filter = 2
+theme_override_constants/separation = 18
+
+[node name="Drinks" type="Button" parent="Stage/Side"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 84)
+layout_mode = 2
+text = "Drinks"
+accessibility_name = "Drinks"
+
+[node name="Beans" type="Button" parent="Stage/Side"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 84)
+layout_mode = 2
+text = "Beans"
+accessibility_name = "Beans"
+
+[node name="Milks" type="Button" parent="Stage/Side"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 84)
+layout_mode = 2
+text = "Milks"
+accessibility_name = "Milks"
+
+[node name="Taste" type="Button" parent="Stage/Side"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 84)
+layout_mode = 2
+text = "Taste"
+accessibility_name = "Taste"
+
+[node name="Turn" type="HBoxContainer" parent="Stage/Side"]
+layout_mode = 2
+size_flags_vertical = 10
+mouse_filter = 2
+theme_override_constants/separation = 14
+
+[node name="PreviousPage" type="Button" parent="Stage/Side/Turn"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(108, 84)
+layout_mode = 2
+text = "<"
+accessibility_name = "Previous page"
+theme_override_font_sizes/font_size = 36
+
+[node name="NextPage" type="Button" parent="Stage/Side/Turn"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(108, 84)
+layout_mode = 2
+text = ">"
+accessibility_name = "Next page"
+theme_override_font_sizes/font_size = 36
+
+[node name="CloseBook" type="Button" parent="Stage/Side"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 84)
+layout_mode = 2
+text = "Close"
+accessibility_name = "Close the recipe book"
+shortcut = SubResource("escape")
+shortcut_in_tooltip = false
+
+[node name="PageTitle" type="Label" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 320.0
+offset_top = 24.0
+offset_right = 1006.0
+offset_bottom = 94.0
+theme_type_variation = &"Sign"
+theme_override_font_sizes/font_size = 60
+accessibility_live = 1
+
+[node name="PageNumber" type="Label" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 1010.0
+offset_top = 38.0
+offset_right = 1226.0
+offset_bottom = 84.0
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 2
+
+[node name="Page" type="Control" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 316.0
+offset_top = 106.0
+offset_right = 1234.0
+offset_bottom = 692.0
+mouse_filter = 2

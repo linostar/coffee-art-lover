@@ -1,0 +1,46 @@
+[
+	{
+		"id": "espresso", "name": "Espresso", "price": 3, "uses_milk": false,
+		"steps": ["bean", "weigh", "grind", "distribute", "tamp", "extract"],
+		"targets": {"dose_g": 18, "yield_g": 36, "seconds_min": 25, "seconds_max": 30},
+		"weights": {"bean": 0.1, "weigh": 0.1, "grind": 0.25, "distribute": 0.1, "tamp": 0.1, "extract": 0.35},
+		"description": "A small, strong coffee with golden crema on top. Hot water goes through finely ground coffee under pressure in about half a minute."
+	},
+	{
+		"id": "americano", "name": "Americano", "price": 4, "uses_milk": false,
+		"steps": ["bean", "weigh", "grind", "distribute", "tamp", "extract", "build"],
+		"layers": ["water", "espresso"],
+		"targets": {"dose_g": 18, "yield_g": 36, "seconds_min": 25, "seconds_max": 30},
+		"weights": {"bean": 0.1, "weigh": 0.1, "grind": 0.22, "distribute": 0.08, "tamp": 0.08, "extract": 0.32, "build": 0.1},
+		"description": "An espresso with hot water. It is longer and gentler, and you can still taste the bean."
+	},
+	{
+		"id": "cappuccino", "name": "Cappuccino", "price": 5, "uses_milk": true,
+		"steps": ["bean", "weigh", "grind", "distribute", "tamp", "extract", "steam", "latte_art"],
+		"targets": {"dose_g": 18, "yield_g": 36, "seconds_min": 25, "seconds_max": 30, "temp_min_c": 60, "temp_max_c": 65, "scald_c": 70},
+		"weights": {"bean": 0.05, "weigh": 0.07, "grind": 0.18, "distribute": 0.05, "tamp": 0.05, "extract": 0.25, "steam": 0.22, "latte_art": 0.13},
+		"description": "Espresso and steamed milk under a thick, soft layer of foam. The coffee stays easy to taste."
+	},
+	{
+		"id": "latte", "name": "Latte", "price": 5, "uses_milk": true,
+		"steps": ["bean", "weigh", "grind", "distribute", "tamp", "extract", "steam", "latte_art"],
+		"targets": {"dose_g": 18, "yield_g": 36, "seconds_min": 25, "seconds_max": 30, "temp_min_c": 60, "temp_max_c": 65, "scald_c": 70},
+		"weights": {"bean": 0.05, "weigh": 0.07, "grind": 0.18, "distribute": 0.05, "tamp": 0.05, "extract": 0.25, "steam": 0.2, "latte_art": 0.15},
+		"description": "Espresso with a lot of steamed milk and a thin layer of foam. Smooth, mild and good for a slow morning."
+	},
+	{
+		"id": "v60", "name": "V60", "price": 6, "uses_milk": false,
+		"steps": ["bean", "weigh", "grind", "v60"],
+		"targets": {"dose_g": 15, "water_g": 240},
+		"weights": {"bean": 0.1, "weigh": 0.15, "grind": 0.3, "v60": 0.45},
+		"description": "Filter coffee, poured by hand through a paper cone. A slow, even pour gives a clean and light cup."
+	},
+	{
+		"id": "iced_latte", "name": "Iced latte", "price": 6, "uses_milk": true,
+		"steps": ["bean", "weigh", "grind", "distribute", "tamp", "extract", "ice", "build"],
+		"layers": ["milk", "espresso"],
+		"targets": {"dose_g": 18, "yield_g": 36, "seconds_min": 25, "seconds_max": 30},
+		"weights": {"bean": 0.05, "weigh": 0.1, "grind": 0.2, "distribute": 0.08, "tamp": 0.07, "extract": 0.3, "ice": 0.1, "build": 0.1},
+		"description": "Espresso with cold milk over ice. Cool and creamy, for a warm afternoon."
+	}
+]

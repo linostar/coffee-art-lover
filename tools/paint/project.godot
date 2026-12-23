@@ -1,0 +1,18 @@
+; The painter: it bakes the pictures of game/art/. It is a project of its own, so nothing of it
+; can enter the export of the game. See README.md.
+config_version=5
+
+[application]
+
+config/name="Coffee Art Lover painter"
+run/main_scene="res://bake.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=320
+window/size/viewport_height=120
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
