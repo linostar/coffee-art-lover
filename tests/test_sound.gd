@@ -270,17 +270,17 @@ func test_loops_follow_the_steam(t: TestContext) -> void:
 	await _play_to(t, "cappuccino", &"steam")
 	var steam := _flow.station() as SteamStation
 	t.equal(steam.loops(), {} as Dictionary[StringName, Vector2], "no steam, no sound")
-	var expected: Dictionary[SteamStation.Zone, StringName] = {
-		SteamStation.Zone.MISS: &"steam_open", SteamStation.Zone.SPLUTTER: &"steam_splutter", SteamStation.Zone.HISS: &"steam_hiss",
-		SteamStation.Zone.ROLL: &"steam_roll", SteamStation.Zone.MIDDLE: &"steam_screech", SteamStation.Zone.WALL: &"steam_screech", SteamStation.Zone.DEEP: &"steam_screech",
+	var expected: Dictionary[SteamRules.Zone, StringName] = {
+		SteamRules.Zone.MISS: &"steam_open", SteamRules.Zone.SPLUTTER: &"steam_splutter", SteamRules.Zone.HISS: &"steam_hiss",
+		SteamRules.Zone.ROLL: &"steam_roll", SteamRules.Zone.MIDDLE: &"steam_screech", SteamRules.Zone.WALL: &"steam_screech", SteamRules.Zone.DEEP: &"steam_screech",
 	}
 	for zone in expected:
-		steam.zone = zone
+		steam.rules.zone = zone
 		t.equal(steam.loops().keys(), [expected[zone]] as Array[StringName], "zone %d" % zone)
-	steam.zone = SteamStation.Zone.OFF
+	steam.rules.zone = SteamRules.Zone.OFF
 	_touch(t, Vector2(500, 330), 31, true)
 	await _frames(t, 20)
-	t.equal(Sound.sounding(), [expected[steam.zone]] as Array[StringName], "one loop, and it is that of the zone")
+	t.equal(Sound.sounding(), [expected[steam.rules.zone]] as Array[StringName], "one loop, and it is that of the zone")
 	# A second finger changes nothing.
 	_touch(t, Vector2(700, 400), 32, true)
 	_touch(t, Vector2(700, 400), 32, false)
@@ -340,10 +340,10 @@ func test_the_shot_sounds_like_its_stream(t: TestContext) -> void:
 	_press(shot, "%Action")
 	await _frames(t, 10)
 	t.equal(Sound.sounding(), [&"pump"] as Array[StringName], "first only the machine")
-	while shot.yield_g <= 1.0:
+	while shot.rules.yield_g <= 1.0:
 		await _frames(t, 1)
-	for flow: ExtractStation.Flow in [ExtractStation.Flow.DRIP, ExtractStation.Flow.SLOW, ExtractStation.Flow.EVEN, ExtractStation.Flow.FAST, ExtractStation.Flow.GUSH]:
-		shot.flow = flow
+	for flow: ShotRules.Flow in [ShotRules.Flow.DRIP, ShotRules.Flow.SLOW, ShotRules.Flow.EVEN, ShotRules.Flow.FAST, ShotRules.Flow.GUSH]:
+		shot.rules.flow = flow
 		var heard: StringName = [&"stream_gush", &"stream_gush", &"stream_even", &"stream_thin", &"stream_thin"][flow]
 		await _frames(t, FADE_FRAMES)
 		t.equal(Sound.sounding(), [&"pump", heard] as Array[StringName], "the sound of the flow %d" % flow)
@@ -382,7 +382,7 @@ func test_comb_press_and_pours(t: TestContext) -> void:
 	await _open(t)
 	await _play_to(t, "espresso", &"distribute")
 	var bed := _flow.station() as DistributeStation
-	var from := bed.basket_center() + bed.entry + DistributeStation.HANDLE
+	var from := bed.basket_center() + bed.rules.entry + DistributeStation.HANDLE
 	_touch(t, from, 71, true)
 	await _frames(t, FADE_FRAMES)
 	t.check(&"comb" not in Sound.sounding(), "needles that stand still are silent")

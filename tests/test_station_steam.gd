@@ -71,11 +71,11 @@ func _move_by(station: SteamStation, by: Vector2) -> void:
 
 
 func _depth(station: SteamStation) -> float:
-	return station.level() - station.tip.y
+	return station.rules.level() - station.rules.tip.y
 
 
 func _hold_at(station: SteamStation, depth: float, side: float) -> void:
-	_move_by(station, Vector2(side - station.tip.x, _depth(station) - depth))
+	_move_by(station, Vector2(side - station.rules.tip.x, _depth(station) - depth))
 
 
 ## Keeps the wand at one depth under the rising surface until `until` is true.
@@ -88,13 +88,13 @@ func _steam(station: SteamStation, depth: float, side: float, until: Callable, f
 
 
 func _is_hot(station: SteamStation, celsius := 62.5) -> Callable:
-	return func() -> bool: return station.temp_c >= celsius
+	return func() -> bool: return station.rules.temp_c >= celsius
 
 
 ## The correct technique.
 func _play_well(station: SteamStation, frame := FRAME) -> void:
 	_press(station)
-	_steam(station, IN_HISS, 0.0, func() -> bool: return station.foam >= station.target - 0.03, frame)
+	_steam(station, IN_HISS, 0.0, func() -> bool: return station.rules.foam >= station.rules.target - 0.03, frame)
 	_steam(station, IN_ROLL, SIDE, _is_hot(station), frame)
 	_release(station)
 
@@ -146,20 +146,52 @@ func test_perfect_play(t: TestContext) -> void:
 
 func test_foam_targets(t: TestContext) -> void:
 	var station := _station(t, _order("latte", "whole"))
-	var latte := station.target
+	var latte := station.rules.target
 	for milk: String in ["whole", "oat"]:
 		station.begin(_order("cappuccino", milk))
-		t.check(station.target >= latte + 0.2, "the line of a cappuccino with %s milk is clearly higher" % milk)
-	for id in SteamStation.FOAM_TARGETS:
+		t.check(station.rules.target >= latte + 0.2, "the line of a cappuccino with %s milk is clearly higher" % milk)
+	for id: String in ["latte", "cappuccino"]:
 		var recipe := Content.drink(id).targets
-		t.equal([recipe["temp_min_c"], recipe["temp_max_c"], recipe["scald_c"]], [SteamStation.GOOD_C.x, SteamStation.GOOD_C.y, SteamStation.SCALD_C], "%s: the station has the temperatures of the recipe" % id)
+		station.begin(_order(id, "whole"))
+		t.equal([recipe["temp_min_c"], recipe["temp_max_c"], recipe["scald_c"]], [station.rules.good_c.x, station.rules.good_c.y, station.rules.scald_c], "%s: the station has the temperatures of the recipe" % id)
 		for milk in Content.milks():
-			t.check(SteamStation.FOAM_TARGETS[id] * milk.foam > Taste.FLAT_FOAM, "%s with %s is not flat" % [id, milk.id])
+			t.check((recipe["foam"] as float) * milk.foam > Taste.FLAT_FOAM, "%s with %s is not flat" % [id, milk.id])
 	for params in _orders():
 		station.begin(params)
-		var low := (station.target - SteamStation.FOAM_WINDOW) * (1.0 - SteamStation.COLLAPSE * SteamStation.COARSE_WINDOW)
+		var low := (station.rules.target - SteamRules.FOAM_WINDOW) * (1.0 - SteamRules.COLLAPSE * SteamRules.COARSE_WINDOW)
 		t.check(low > Taste.FLAT_FOAM, "%s: the lowest foam of a perfect jug is not flat (%.2f)" % [_name(params), low])
 	station.free()
+
+
+## Another recipe: the score, the thermometer, the words and the foam line all follow the drink.
+func test_the_recipe_comes_from_the_drink(t: TestContext) -> void:
+	var latte := _station(t)
+	var drink := Drink.new()
+	drink.id = "flat_white"
+	drink.name = "Flat white"
+	drink.targets = {"temp_min_c": 50.0, "temp_max_c": 56.0, "scald_c": 60.0, "foam": 0.8}
+	var station := _station(t, {"drink": drink})
+	t.near(station.rules.target, 0.8, 0.0001, "the foam line")
+	t.check(station.foam_line_y() < latte.foam_line_y(), "is higher in the picture than that of a latte")
+	t.equal(station.good_zone(), Vector2(station._tube_y(56.0), station._tube_y(50.0)), "the good zone of the thermometer")
+	t.equal(station._assist_values()["temp_c"], 53.0, "Assist stops in the middle of it")
+	# temperature, fault, the words while the steam is on
+	for row: Array in [[55.5, &"", "Hot enough"], [57.5, &"hot", "Too hot!"], [61.0, &"scalded", "Too hot!"]]:
+		station.begin({"drink": drink})
+		station.rules.temp_c = row[0]
+		station.rules.foam = 0.8
+		_press(station)
+		station._refresh()
+		t.check((row[2] as String) in _message(station), "%.1f °C says '%s'" % [row[0], _message(station)])
+		_release(station)
+		var result := _done(station)
+		t.equal(result.values["fault"], row[1], "%.1f °C" % row[0])
+		t.equal(result.quality == 1.0, row[1] == &"", "%.1f °C gives %.2f" % [row[0], result.quality])
+	drink.targets["foam"] = 0.3
+	station.begin({"drink": drink})
+	t.equal(station.rules.target, latte.rules.target, "no line is under a latte")
+	station.free()
+	latte.free()
 
 
 func test_no_roll_is_poor(t: TestContext) -> void:
@@ -187,12 +219,12 @@ func test_no_constant_wand_is_good(t: TestContext) -> void:
 					station.begin(params)
 					_press(station)
 					_hold_at(station, depth, side)
-					while station.temp_c < 62.5 and station.temp_c > 0.0:
-						var before := station.temp_c
+					while station.rules.temp_c < 62.5 and station.rules.temp_c > 0.0:
+						var before := station.rules.temp_c
 						if follows:
 							_hold_at(station, depth, side)
 						station.advance(LONG_FRAME)
-						if station.temp_c == before:
+						if station.rules.temp_c == before:
 							break
 					_release(station)
 					var quality := _done(station).quality
@@ -220,7 +252,7 @@ func test_no_unsteady_hover_is_good(t: TestContext) -> void:
 				_steam(station, 0.045 + depth_step * 0.01, SIDE, func() -> bool:
 					_move_by(station, Vector2(0.0, rng.randfn(0.0, 0.02)))
 					station.advance(LONG_FRAME)
-					return station.temp_c >= 62.5, 0.0001)
+					return station.rules.temp_c >= 62.5, 0.0001)
 				_release(station)
 				sum += _done(station).quality / 8.0
 			if sum > best:
@@ -235,18 +267,18 @@ func test_warm_milk_takes_no_air(t: TestContext) -> void:
 	var station := _station(t)
 	for depth: float in [IN_HISS, 0.0]:
 		station.begin({})
-		station.foam = 0.4
-		station.temp_c = SteamStation.AIR_END_C
+		station.rules.foam = 0.4
+		station.rules.temp_c = SteamRules.AIR_END_C
 		_press(station)
 		_steam(station, depth, SIDE, _is_hot(station, 50.0))
-		t.equal(station.foam, 0.4, "warm milk, depth %.2f: no new foam" % depth)
-		t.check(station.coarse() > 0.3, "and 3 s at the surface tear it (%.2f)" % station.coarse())
+		t.equal(station.rules.foam, 0.4, "warm milk, depth %.2f: no new foam" % depth)
+		t.check(station.rules.coarse() > 0.3, "and 3 s at the surface tear it (%.2f)" % station.rules.coarse())
 	station.begin({})
 	_press(station)
-	_steam(station, IN_HISS, SIDE, func() -> bool: return station.foam >= station.target)
-	t.check(station.coarse() >= 0.6, "early air starts coarse (%.2f)" % station.coarse())
+	_steam(station, IN_HISS, SIDE, func() -> bool: return station.rules.foam >= station.rules.target)
+	t.check(station.rules.coarse() >= 0.6, "early air starts coarse (%.2f)" % station.rules.coarse())
 	_steam(station, IN_ROLL, SIDE, _is_hot(station, 60.0))
-	t.check(station.coarse() <= 0.1, "but a roll makes it silky (%.2f)" % station.coarse())
+	t.check(station.rules.coarse() <= 0.1, "but a roll makes it silky (%.2f)" % station.rules.coarse())
 	station.free()
 
 
@@ -256,7 +288,7 @@ func test_oat_foams_less(t: TestContext) -> void:
 		var station := _station(t, _order("latte", milk))
 		_press(station)
 		_steam(station, IN_HISS, 0.0, _is_hot(station, 14.0))
-		foam.append(station.foam)
+		foam.append(station.rules.foam)
 		station.free()
 	t.check(foam[0] > 0.2, "whole milk foams")
 	t.near(foam[1], foam[0] * Content.milk("oat").foam, 0.01, "the same time gives less foam with oat milk")
@@ -267,17 +299,17 @@ func test_release_stops_the_heat(t: TestContext) -> void:
 	_press(station)
 	_steam(station, IN_ROLL, SIDE, _is_hot(station, 40.0))
 	_release(station)
-	var heat := station.temp_c
+	var heat := station.rules.temp_c
 	for i in 600:
 		station.advance(FRAME)
 	t.check(heat >= 40.0, "the milk is warm")
-	t.equal(station.temp_c, heat, "a pause does not cost or heat anything")
-	t.equal(station.zone, SteamStation.Zone.OFF, "the steam is off")
-	var tip := station.tip
+	t.equal(station.rules.temp_c, heat, "a pause does not cost or heat anything")
+	t.equal(station.rules.zone, SteamRules.Zone.OFF, "the steam is off")
+	var tip := station.rules.tip
 	_press(station)
-	t.equal(station.tip, tip, "a new press does not move the wand, the drag is relative")
+	t.equal(station.rules.tip, tip, "a new press does not move the wand, the drag is relative")
 	station.advance(FRAME)
-	t.check(station.temp_c > heat, "a new press goes on")
+	t.check(station.rules.temp_c > heat, "a new press goes on")
 	station.free()
 
 
@@ -290,8 +322,8 @@ func test_too_hot_and_fresh_milk(t: TestContext) -> void:
 	t.check("Too hot" in _message(station), "the line says it: %s" % _message(station))
 	t.check(_button(station, "Fresh").visible, "Fresh milk is there")
 	_button(station, "Fresh").pressed.emit()
-	t.equal(station.foam, 0.0, "fresh milk has no foam")
-	t.check(station.temp_c < 10.0, "and is cold")
+	t.equal(station.rules.foam, 0.0, "fresh milk has no foam")
+	t.check(station.rules.temp_c < 10.0, "and is cold")
 	_play_well(station)
 	t.check(_done(station).quality >= 0.95, "and costs nothing")
 	_results.clear()
@@ -310,15 +342,15 @@ func test_the_words_match_the_wand(t: TestContext) -> void:
 	var seen: Dictionary[String, bool] = {}
 	# depth, side, zone, word
 	var spots: Array[Array] = [
-		[-0.1, 0.0, SteamStation.Zone.MISS, "Too high"], [0.0, 0.0, SteamStation.Zone.SPLUTTER, "Splutter"],
-		[0.05, 0.0, SteamStation.Zone.HISS, "Hiss"], [0.2, 0.5, SteamStation.Zone.ROLL, "Roll"], [0.2, -0.5, SteamStation.Zone.ROLL, "Roll"],
-		[0.2, 0.0, SteamStation.Zone.MIDDLE, "side"], [0.2, 0.9, SteamStation.Zone.WALL, "wall"], [0.4, 0.5, SteamStation.Zone.DEEP, "deep"],
+		[-0.1, 0.0, SteamRules.Zone.MISS, "Too high"], [0.0, 0.0, SteamRules.Zone.SPLUTTER, "Splutter"],
+		[0.05, 0.0, SteamRules.Zone.HISS, "Hiss"], [0.2, 0.5, SteamRules.Zone.ROLL, "Roll"], [0.2, -0.5, SteamRules.Zone.ROLL, "Roll"],
+		[0.2, 0.0, SteamRules.Zone.MIDDLE, "side"], [0.2, 0.9, SteamRules.Zone.WALL, "wall"], [0.4, 0.5, SteamRules.Zone.DEEP, "deep"],
 	]
 	for spot in spots:
 		station.begin({})
 		_press(station)
-		if spot[0] as float > SteamStation.ROLL_DEPTH:
-			station.foam = station.target
+		if spot[0] as float > SteamRules.ROLL_DEPTH:
+			station.rules.foam = station.rules.target
 		for i in 20:
 			_hold_at(station, spot[0] as float, spot[1] as float)
 			station.advance(FRAME)
@@ -332,8 +364,8 @@ func test_the_words_match_the_wand(t: TestContext) -> void:
 ## The wand at a depth and side in milk of some state. Returns the station with its words shown.
 func _state(station: SteamStation, params: Dictionary, celsius: float, foam: float, spot: Array) -> void:
 	station.begin(params)
-	station.foam = foam
-	station.temp_c = celsius
+	station.rules.foam = foam
+	station.rules.temp_c = celsius
 	_press(station)
 	for i in 10:
 		_hold_at(station, spot[1] as float, spot[2] as float)
@@ -352,13 +384,13 @@ func test_the_words_give_the_next_useful_move(t: TestContext) -> void:
 	var station := _station(t)
 	for params in _orders():
 		station.begin(params)
-		var line := station.target
+		var line := station.rules.target
 		for foam: float in [0.0, line * 0.5, line - 0.15, line, line + 0.2]:
-			for celsius: float in [8.0, 25.0, SteamStation.AIR_END_C - 5.0, SteamStation.AIR_END_C + 2.0, 57.0, 62.0, 68.0, 80.0]:
+			for celsius: float in [8.0, 25.0, SteamRules.AIR_END_C - 5.0, SteamRules.AIR_END_C + 2.0, 57.0, 62.0, 68.0, 80.0]:
 				for spot in SPOTS:
 					_state(station, params, celsius, foam, spot)
 					var place := spot[0] as String
-					var needs_air := foam < line - 0.1 and celsius < SteamStation.AIR_END_C
+					var needs_air := foam < line - 0.1 and celsius < SteamRules.AIR_END_C
 					var move := ""
 					if celsius >= 60.0:
 						move = "et go"
@@ -384,7 +416,7 @@ func test_the_words_give_the_next_useful_move(t: TestContext) -> void:
 func _play_on(station: SteamStation, obeys: int) -> float:
 	for i in 1200:
 		var words := _message(station)
-		if station.temp_c >= 62.0 or station.zone == SteamStation.Zone.MISS and obeys < 1:
+		if station.rules.temp_c >= 62.0 or station.rules.zone == SteamRules.Zone.MISS and obeys < 1:
 			break
 		var move := Vector2.ZERO
 		if "go up" in words:
@@ -396,7 +428,7 @@ func _play_on(station: SteamStation, obeys: int) -> float:
 		elif "to the side" in words:
 			move.x = 1.0
 		elif "away from the wall" in words:
-			move.x = -signf(station.tip.x)
+			move.x = -signf(station.rules.tip.x)
 		_move_by(station, move * obeys * LONG_FRAME)
 		station.advance(LONG_FRAME)
 	_release(station)
@@ -409,16 +441,16 @@ func test_obeying_the_words_helps(t: TestContext) -> void:
 	var station := _station(t)
 	for params in _orders():
 		station.begin(params)
-		var line := station.target
+		var line := station.rules.target
 		for spot: Array in [SPOTS[0], SPOTS[1], SPOTS[2], SPOTS[3], SPOTS[5], SPOTS[7], SPOTS[10]]:
-			for milk: Array in [[4.5, 0.0], [20.0, line * 0.5], [SteamStation.AIR_END_C - 3.0, line - 0.2], [SteamStation.AIR_END_C + 3.0, line], [45.0, line * 0.5]]:
+			for milk: Array in [[4.5, 0.0], [20.0, line * 0.5], [SteamRules.AIR_END_C - 3.0, line - 0.2], [SteamRules.AIR_END_C + 3.0, line], [45.0, line * 0.5]]:
 				var qualities: Array[float] = []
 				for obeys: int in [1, -1, 0]:
 					_state(station, params, milk[0] as float, milk[1] as float, spot)
 					qualities.append(_play_on(station, obeys))
 				var state := "%s, %s, %d °C, foam %.2f" % [_name(params), spot[0], milk[0], milk[1]]
 				t.check(qualities[0] >= qualities[1], "%s: obeying gives %.2f, the opposite %.2f" % [state, qualities[0], qualities[1]])
-				if (milk[0] as float) < SteamStation.AIR_END_C:
+				if (milk[0] as float) < SteamRules.AIR_END_C:
 					t.check(qualities[0] >= qualities[2], "%s: obeying gives %.2f, staying %.2f" % [state, qualities[0], qualities[2]])
 				if milk[1] == 0.0:
 					t.check(qualities[0] >= 0.9, "%s: the words alone lead to %.2f" % [state, qualities[0]])
@@ -432,7 +464,7 @@ func test_a_press_says_the_true_place(t: TestContext) -> void:
 		var texts: Array[String] = []
 		for wait: int in [10, 0]:
 			station.begin({})
-			station.tip = Vector2(spot[2] as float, station.level() - (spot[1] as float))
+			station.rules.tip = Vector2(spot[2] as float, station.rules.level() - (spot[1] as float))
 			_press(station)
 			for i in 1 + wait:
 				station.advance(FRAME)
@@ -446,23 +478,23 @@ func test_one_number_ends_the_air(t: TestContext) -> void:
 	for params in _orders():
 		var station := _station(t, params)
 		station.begin(params)
-		station.temp_c = 30.0
+		station.rules.temp_c = 30.0
 		_press(station)
 		var words_end := 0.0
 		var air_end := 0.0
-		while station.temp_c < 45.0:
-			var before := station.foam
+		while station.rules.temp_c < 45.0:
+			var before := station.rules.foam
 			# Too little foam all the time, so that only the heat can end the air.
-			station.foam = minf(before, 0.3)
-			before = station.foam
+			station.rules.foam = minf(before, 0.3)
+			before = station.rules.foam
 			_hold_at(station, IN_HISS, SIDE)
 			station.advance(FRAME)
 			if "ollow the milk" in _message(station):
-				words_end = station.temp_c
-			if station.foam > before:
-				air_end = station.temp_c
-		t.near(words_end, SteamStation.AIR_END_C, 0.1, _name(params) + ": the words end the air")
-		t.near(air_end, SteamStation.AIR_END_C, 0.1, _name(params) + ": the milk ends the air")
+				words_end = station.rules.temp_c
+			if station.rules.foam > before:
+				air_end = station.rules.temp_c
+		t.near(words_end, SteamRules.AIR_END_C, 0.1, _name(params) + ": the words end the air")
+		t.near(air_end, SteamRules.AIR_END_C, 0.1, _name(params) + ": the milk ends the air")
 		station.free()
 
 
@@ -473,21 +505,21 @@ func test_words_mark_and_score_agree(t: TestContext) -> void:
 	var worst := 0.0
 	for params in _orders():
 		station.begin(params)
-		var line := station.target
+		var line := station.rules.target
 		for part: float in [0.3, 0.5, 0.75, 0.85, 1.0]:
 			for celsius: float in [15.0, 30.0, 36.0, 41.0, 43.0, 46.0, 50.0]:
 				for spot: Array in [SPOTS[1], SPOTS[2], SPOTS[3], SPOTS[5]]:
 					_state(station, params, celsius - 0.6, line * part, spot)
 					var wants_air := "ollow the milk" in _message(station) or "go up" in _message(station)
 					var state := "%s, %s, %d °C, %d %% foam: '%s'" % [_name(params), spot[0], celsius, roundi(part * 100.0), _message(station)]
-					t.check(not wants_air or station.temp_c < SteamStation.AIR_END_C, state + " asks for air over the mark")
+					t.check(not wants_air or station.rules.temp_c < SteamRules.AIR_END_C, state + " asks for air over the mark")
 					var obeys := _play_on(station, 1)
 					for air: float in [0.0, 1.0, 2.0]:
 						if air > 0.0 and wants_air and spot[0] not in ["splutter", "hiss"]:
 							# The same plan, without the time for the way up.
 							continue
 						_state(station, params, celsius - 0.6, line * part, spot)
-						_steam(station, IN_HISS, SIDE, _is_hot(station, minf(station.temp_c + air * SteamStation.HEAT, 62.0)), LONG_FRAME)
+						_steam(station, IN_HISS, SIDE, _is_hot(station, minf(station.rules.temp_c + air * SteamRules.HEAT, 62.0)), LONG_FRAME)
 						_steam(station, IN_ROLL, SIDE, _is_hot(station, 62.0), LONG_FRAME)
 						_release(station)
 						var other := _done(station).quality
@@ -511,7 +543,7 @@ func test_the_last_line_names_the_worst_fault(t: TestContext) -> void:
 ## Rough foam has three causes, and each one has another cure.
 func test_big_bubbles_name_their_cause(t: TestContext) -> void:
 	var station := _station(t)
-	var has_air := func() -> bool: return station.foam >= station.target
+	var has_air := func() -> bool: return station.rules.foam >= station.rules.target
 	for case: String in ["roll", "warm", "splutter"]:
 		station.begin({})
 		_press(station)
@@ -521,7 +553,7 @@ func test_big_bubbles_name_their_cause(t: TestContext) -> void:
 				_steam(station, 0.2, 0.0, _is_hot(station))
 			"warm":
 				_steam(station, IN_HISS, SIDE, has_air)
-				_steam(station, IN_ROLL, SIDE, _is_hot(station, SteamStation.AIR_END_C))
+				_steam(station, IN_ROLL, SIDE, _is_hot(station, SteamRules.AIR_END_C))
 				_steam(station, IN_HISS, SIDE, _is_hot(station, 56.0))
 				_steam(station, IN_ROLL, SIDE, _is_hot(station))
 			"splutter":
@@ -540,11 +572,11 @@ func test_a_low_press_reaches_the_milk(t: TestContext) -> void:
 	var station := _station(t)
 	_finger = Vector2(700, 660)
 	station.feed(_touch(true, _finger))
-	t.equal(station.zone, SteamStation.Zone.MISS, "the steam starts above the milk")
+	t.equal(station.rules.zone, SteamRules.Zone.MISS, "the steam starts above the milk")
 	_finger.y = 710
 	station.feed(_drag(_finger))
 	station.advance(FRAME)
-	t.equal(station.zone, SteamStation.Zone.HISS, "50 units down reach the place for air")
+	t.equal(station.rules.zone, SteamRules.Zone.HISS, "50 units down reach the place for air")
 	station.free()
 
 
@@ -554,12 +586,12 @@ func test_done_while_the_steam_is_on(t: TestContext) -> void:
 	_steam(station, IN_ROLL, SIDE, _is_hot(station, 50.0))
 	_button(station, "Done").pressed.emit()
 	t.equal(_results.size(), 0, "the first press only stops the steam, so the player sees the last line")
-	t.equal(station.zone, SteamStation.Zone.OFF, "the steam is off")
+	t.equal(station.rules.zone, SteamRules.Zone.OFF, "the steam is off")
 	t.check("Not hot yet" in _message(station), "the last line shows: %s" % _message(station))
-	var heat := station.temp_c
+	var heat := station.rules.temp_c
 	_move_by(station, Vector2(0.1, 0.1))
 	station.advance(1.0)
-	t.equal(station.temp_c, heat, "the finger that is still down does not start it again")
+	t.equal(station.rules.temp_c, heat, "the finger that is still down does not start it again")
 	_done(station)
 	t.equal(_results.size(), 1, "the second press finishes")
 	station.free()
@@ -570,20 +602,20 @@ func test_second_finger_and_lost_touch(t: TestContext) -> void:
 	_press(station)
 	_hold_at(station, IN_ROLL, SIDE)
 	station.advance(FRAME)
-	var tip := station.tip
+	var tip := station.rules.tip
 	station.feed(_touch(true, Vector2(100, 100), 2))
 	station.feed(_drag(Vector2(300, 300), 2))
 	station.feed(_touch(false, Vector2(300, 300), 2))
-	t.equal(station.tip, tip, "a second finger does not move the wand")
-	t.check(station.zone != SteamStation.Zone.OFF, "and does not stop the steam")
+	t.equal(station.rules.tip, tip, "a second finger does not move the wand")
+	t.check(station.rules.zone != SteamRules.Zone.OFF, "and does not stop the steam")
 	t.tree.root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
-	t.equal(station.zone, SteamStation.Zone.OFF, "a focus loss stops the steam")
+	t.equal(station.rules.zone, SteamRules.Zone.OFF, "a focus loss stops the steam")
 	_press(station)
 	_finger = Vector2(200, 500)
 	station.feed(_touch(true, _finger))
-	t.equal(station.tip, tip, "a new press after a lost release does not make the wand jump")
+	t.equal(station.rules.tip, tip, "a new press after a lost release does not make the wand jump")
 	station.advance(5.0)
-	t.check(station.temp_c < 10.0, "one very long frame does not boil the milk")
+	t.check(station.rules.temp_c < 10.0, "one very long frame does not boil the milk")
 	_release(station)
 	t.equal(_results.size(), 0, "no release finishes the step")
 	station.free()
@@ -625,7 +657,7 @@ func test_frame_rate(t: TestContext) -> void:
 		_hold_at(station, 0.02, SIDE)
 		for i in roundi(10.0 / frame):
 			station.advance(frame)
-		ends.append(Vector3(station.temp_c, station.foam, station.coarse()))
+		ends.append(Vector3(station.rules.temp_c, station.rules.foam, station.rules.coarse()))
 		station.free()
 	t.check(ends[0].y > 0.1, "the wand adds air")
 	for end: Vector3 in ends:
@@ -698,33 +730,33 @@ class Human:
 
 	## One frame. Returns the movement of the wand, or null when it lets go.
 	func move(station: SteamStation, frame: float) -> Variant:
-		_seen.append({"zone": station.shown_zone, "foam": station.foam, "temp": station.temp_c, "x": station.tip.x})
+		_seen.append({"zone": station.shown_zone, "foam": station.rules.foam, "temp": station.rules.temp_c, "x": station.rules.tip.x})
 		if _seen.size() <= delay / frame:
 			return Vector2.ZERO
 		var now: Dictionary = _seen.pop_front()
 		if (now["temp"] as float) + heat_error >= 61.0:
 			return null
-		if (now["foam"] as float) + line_error >= station.target - 0.04:
+		if (now["foam"] as float) + line_error >= station.rules.target - 0.04:
 			hesitation -= frame
 			_rolls = _rolls or hesitation <= 0.0
 		var speed := Vector2.ZERO
 		explores -= frame
 		if explores > 0.0:
-			now["zone"] = SteamStation.Zone.MISS
-		match now["zone"] as SteamStation.Zone:
-			SteamStation.Zone.OFF, SteamStation.Zone.MISS:
+			now["zone"] = SteamRules.Zone.MISS
+		match now["zone"] as SteamRules.Zone:
+			SteamRules.Zone.OFF, SteamRules.Zone.MISS:
 				speed.y = -0.25
-			SteamStation.Zone.SPLUTTER:
+			SteamRules.Zone.SPLUTTER:
 				speed.y = -0.1
-			SteamStation.Zone.HISS:
+			SteamRules.Zone.HISS:
 				speed.y = -0.25 if _rolls else 0.03
-			SteamStation.Zone.ROLL:
+			SteamRules.Zone.ROLL:
 				speed.y = 0.0 if _rolls else 0.12
-			SteamStation.Zone.MIDDLE:
+			SteamRules.Zone.MIDDLE:
 				speed = Vector2(0.8, 0.0) if _rolls else Vector2(0.0, 0.12)
-			SteamStation.Zone.WALL:
+			SteamRules.Zone.WALL:
 				speed = Vector2(-0.8, 0.0) if _rolls else Vector2(0.0, 0.12)
-			SteamStation.Zone.DEEP:
+			SteamRules.Zone.DEEP:
 				speed.y = 0.2
 		_goal_speed = _goal_speed.lerp(speed, 1.0 - exp(-frame / 0.1))
 		# The hand drifts around the point where it wants to be.
@@ -793,8 +825,8 @@ class Reader:
 
 	## One frame. Returns the drag in units, or null when it lets go.
 	func move(station: SteamStation, words: String, read_time: float, frame: float) -> Variant:
-		_seen.append({"words": words, "zone": station.shown_zone, "temp": station.temp_c,
-			"gap": (station.foam - station.target) * SteamStation.FOAM_RISE * SteamStation.JUG.size.y})
+		_seen.append({"words": words, "zone": station.shown_zone, "temp": station.rules.temp_c,
+			"gap": (station.rules.foam - station.rules.target) * SteamRules.FOAM_RISE * SteamStation.JUG.size.y})
 		var now: Dictionary = _seen[maxi(0, _seen.size() - 1 - int(react / frame))]
 		if (now["temp"] as float) >= stop_at:
 			return null
@@ -807,22 +839,22 @@ class Reader:
 			reading -= frame
 			return _drift * frame
 		enough = enough or (now["gap"] as float) + line_error >= 0.0
-		return (_drift + _told(line, now["zone"] as SteamStation.Zone)) * frame
+		return (_drift + _told(line, now["zone"] as SteamRules.Zone)) * frame
 
-	func _told(line: String, zone: SteamStation.Zone) -> Vector2:
+	func _told(line: String, zone: SteamRules.Zone) -> Vector2:
 		if "ollow the milk" in line and not enough:
 			return Vector2(0, -17)
 		if "go up" in line:
-			return Vector2(0, -speed * (1.0 if zone == SteamStation.Zone.DEEP else 0.4))
+			return Vector2(0, -speed * (1.0 if zone == SteamRules.Zone.DEEP else 0.4))
 		if "little deeper" in line:
 			return Vector2(0, speed * 0.4)
-		if "deeper" in line or "down" in line or zone == SteamStation.Zone.HISS and enough:
+		if "deeper" in line or "down" in line or zone == SteamRules.Zone.HISS and enough:
 			return Vector2(0, speed)
 		if "to the side" in line:
 			return Vector2(speed, 0)
 		if "wall" in line:
 			return Vector2(-speed, 0)
-		return Vector2(0, -speed * 0.4) if zone == SteamStation.Zone.ROLL and not enough else Vector2.ZERO
+		return Vector2(0, -speed * 0.4) if zone == SteamRules.Zone.ROLL and not enough else Vector2.ZERO
 
 
 func test_first_time_readers(t: TestContext) -> void:
@@ -872,7 +904,7 @@ func _every_line(station: SteamStation) -> Array[String]:
 	var lines: Array[String] = []
 	lines.assign(SteamStation.WORDS.values())
 	for celsius: float in [20.0, 57.0, 62.0, 67.0, 75.0]:
-		for amount: float in [0.2, station.target, 1.3]:
+		for amount: float in [0.2, station.rules.target, 1.3]:
 			for roughness: float in [0.0, 0.6]:
 				lines.append(station.verdict(celsius, amount, roughness))
 	return lines
@@ -883,21 +915,21 @@ func test_the_picture_shows_the_rules(t: TestContext) -> void:
 	var station := _station(t)
 	var milk := station.get_node("%Milk") as ColorRect
 	t.equal(milk.get_rect(), SteamStation.JUG, "the milk fills the jug")
-	station.foam = station.target
+	station.rules.foam = station.rules.target
 	station._refresh()
 	var shown := (milk.material as ShaderMaterial).get_shader_parameter("level") as float
 	var surface := milk.position.y + milk.size.y * (1.0 - shown)
 	t.near(surface, station.foam_line_y(), 0.01, "with the right foam, the surface is at the line")
 	t.near(station._tube_y(0.0), SteamStation.TUBE.end.y, 0.01, "0 °C is at the end of the tube")
-	t.check(station._tube_y(SteamStation.GOOD_C.y) < station._tube_y(SteamStation.GOOD_C.x) and station._tube_y(SteamStation.GOOD_C.x) < station._tube_y(SteamStation.AIR_END_C), "warmer is higher")
+	t.check(station._tube_y(station.rules.good_c.y) < station._tube_y(station.rules.good_c.x) and station._tube_y(station.rules.good_c.x) < station._tube_y(SteamRules.AIR_END_C), "warmer is higher")
 	station.free()
 
 
 func test_the_thermometer_marks_are_at_the_limits_of_the_score(t: TestContext) -> void:
 	var station := _station(t)
 	var zone := station.good_zone()
-	for row: Array in [[SteamStation.GOOD_C.x, zone.y], [SteamStation.GOOD_C.y, zone.x], [SteamStation.AIR_END_C, station.air_mark_y()]]:
-		station.temp_c = row[0]
+	for row: Array in [[station.rules.good_c.x, zone.y], [station.rules.good_c.y, zone.x], [SteamRules.AIR_END_C, station.air_mark_y()]]:
+		station.rules.temp_c = row[0]
 		t.near(station.fluid_y(), row[1] as float, 0.01, "the red line at %.0f °C" % row[0])
 	station.free()
 
@@ -906,7 +938,7 @@ func test_the_thermometer_marks_are_at_the_limits_of_the_score(t: TestContext) -
 func test_the_red_line_ends_at_the_heat(t: TestContext) -> void:
 	var station := _station(t)
 	for celsius: float in [20.0, 40.0, 59.0, 65.0]:
-		station.temp_c = celsius
+		station.rules.temp_c = celsius
 		t.near(station.column().position.y, station._tube_y(celsius), 0.01, "%.0f °C" % celsius)
 	station.free()
 
@@ -926,7 +958,7 @@ func test_big_bubbles_are_a_fault(t: TestContext) -> void:
 			_press(station)
 			_steam(station, IN_HISS if is_clean else 0.0, SIDE, func() -> bool:
 				seen[_foam_words(station)] = true
-				return station.foam >= station.target)
+				return station.rules.foam >= station.rules.target)
 			t.equal(seen.has("Foam: big bubbles"), not is_clean, "%s, clean hiss %s: %s" % [_name(params), is_clean, seen.keys()])
 			t.equal(seen.has("Foam: fresh bubbles"), is_clean, "%s, clean hiss %s has fresh bubbles" % [_name(params), is_clean])
 			var label := station.get_node("%Texture") as Label
@@ -941,11 +973,11 @@ func test_big_bubbles_are_a_fault(t: TestContext) -> void:
 func _plan(station: SteamStation, params: Dictionary, plan: Dictionary) -> StepResult:
 	station.begin(params)
 	_press(station)
-	var enough := func() -> bool: return station.foam >= station.target + (plan["more"] as float) or station.temp_c >= SteamStation.AIR_END_C
+	var enough := func() -> bool: return station.rules.foam >= station.rules.target + (plan["more"] as float) or station.rules.temp_c >= SteamRules.AIR_END_C
 	_steam(station, plan["depth"] as float, SIDE, enough, LONG_FRAME)
 	var side := SIDE if plan["roll"] else 0.0
 	if plan["late"]:
-		_steam(station, IN_ROLL, side, _is_hot(station, SteamStation.AIR_END_C), LONG_FRAME)
+		_steam(station, IN_ROLL, side, _is_hot(station, SteamRules.AIR_END_C), LONG_FRAME)
 		_steam(station, IN_HISS, side, _is_hot(station, minf(54.0, plan["stop"] as float)), LONG_FRAME)
 	_steam(station, IN_ROLL, side, _is_hot(station, plan["stop"] as float), LONG_FRAME)
 	_release(station)
@@ -1003,7 +1035,7 @@ func test_a_little_heat_is_not_the_main_cause(t: TestContext) -> void:
 	var station := _station(t)
 	for stop: float in [58.5, 65.9]:
 		var result := _plan(station, _order("latte", "whole"), {"depth": 0.0, "more": 0.0, "late": false, "roll": true, "stop": stop})
-		t.check("splutter" in station.verdict(result.values["temp_c"] as float, station.foam, station.coarse()), "%.1f °C: '%s'" % [stop, _message(station)])
+		t.check("splutter" in station.verdict(result.values["temp_c"] as float, station.rules.foam, station.rules.coarse()), "%.1f °C: '%s'" % [stop, _message(station)])
 	station.free()
 
 
@@ -1015,8 +1047,8 @@ func test_flat_foam_is_never_praised(t: TestContext) -> void:
 			station.tolerance_scale = gentle
 			for foam_step in 100:
 				for rough: float in [0.0, 0.1, 0.18]:
-					station.foam = 0.3 + foam_step * 0.01
-					station.temp_c = 62.5
-					var in_cup := station.foam * (1.0 - SteamStation.COLLAPSE * rough)
-					t.check(in_cup >= Taste.FLAT_FOAM or "Lovely" not in station.verdict(62.5, station.foam, rough), "tolerance %.1f, foam %.2f in the cup" % [gentle, in_cup])
+					station.rules.foam = 0.3 + foam_step * 0.01
+					station.rules.temp_c = 62.5
+					var in_cup := station.rules.foam * (1.0 - SteamRules.COLLAPSE * rough)
+					t.check(in_cup >= Taste.FLAT_FOAM or "Lovely" not in station.verdict(62.5, station.rules.foam, rough), "tolerance %.1f, foam %.2f in the cup" % [gentle, in_cup])
 			station.free()

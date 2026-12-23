@@ -69,7 +69,6 @@ unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
 theme_override_font_sizes/font_size = 28
-text = "Good: 25 to 30 s"
 
 [node name="Weight" type="Label" parent="Stage"]
 unique_name_in_owner = true

@@ -4,14 +4,13 @@ extends Button
 ## (tools/paint/under_milks.gdshader), and the recipe book shows them too.
 
 const CARD := Vector2(372, 424)
-## The bottle, from the middle of its foot.
-const BOTTLE := Rect2(-100, -250, 200, 270)
 const FOOT := 276.0
 
 ## The first part of the names of the pictures.
 static var pictures := "milk_"
 
 var _bottle: Texture2D
+var _bottle_place: Rect2
 
 
 func _init(milk: Milk) -> void:
@@ -19,6 +18,7 @@ func _init(milk: Milk) -> void:
 	accessibility_name = text.replace("\n", ". ")
 	custom_minimum_size = CARD
 	_bottle = Art.picture(picture_name(milk))
+	_bottle_place = Art.place(picture_name(milk))
 	add_child(CardShadow.new())
 	add_theme_font_size_override(&"font_size", 32)
 	var paper := ThemeDB.get_project_theme().get_stylebox(&"panel", &"PanelContainer").duplicate() as StyleBoxTexture
@@ -35,13 +35,13 @@ static func picture_name(milk: Milk) -> StringName:
 	return StringName(pictures + milk.id)
 
 
-## `foot` is the middle of the lower edge of the bottle.
-static func draw_bottle(on: CanvasItem, bottle: Texture2D, foot: Vector2, share := 1.0) -> void:
+## `foot` is the middle of the lower edge of the bottle, and `area` is the place of its picture from there.
+static func draw_bottle(on: CanvasItem, bottle: Texture2D, area: Rect2, foot: Vector2, share := 1.0) -> void:
 	if bottle == null:
 		Art.fill(on, [foot + Vector2(-44, -170) * share, foot + Vector2(44, -170) * share, foot + Vector2(44, 0) * share, foot + Vector2(-44, 0) * share], Art.PLASTER_SHADE)
 		return
-	on.draw_texture_rect(bottle, Rect2(foot + BOTTLE.position * share, BOTTLE.size * share), false)
+	on.draw_texture_rect(bottle, Rect2(foot + area.position * share, area.size * share), false)
 
 
 func _draw() -> void:
-	draw_bottle(self, _bottle, Vector2(size.x / 2.0, FOOT))
+	draw_bottle(self, _bottle, _bottle_place, Vector2(size.x / 2.0, FOOT))

@@ -179,7 +179,7 @@ func test_taste_agrees_with_the_taste_rules(t: TestContext) -> void:
 				_button(station, "Test").pressed.emit()
 				var cup := Cup.new(drink, bean.id)
 				cup.record(&"grind", StepResult.new(1.0, {"setting": setting}))
-				cup.record(&"extract", StepResult.new(1.0, {"seconds": Extraction.shot_seconds(setting, bean.grind_espresso, 18.0)}))
+				cup.record(&"extract", StepResult.new(1.0, {"seconds": Extraction.shot_seconds(Content.drink("espresso"), setting, bean.grind_espresso, 18.0)}))
 				var notes := Taste.score(cup).notes
 				var taste := "sour" if &"sour" in notes else "bitter" if &"bitter" in notes else "balanced"
 				var row := _row(station, 0)

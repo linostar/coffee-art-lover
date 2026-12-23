@@ -14,7 +14,6 @@ const ICE := Color(0.93, 0.98, 0.98, 0.5)
 const ICE_REACH := 25.0
 ## The drawing is made for this size and scales with the control. The pictures reach over it.
 const BASE := Vector2(260, 260)
-const PICTURE := Rect2(-10, 0, 290, 270)
 ## The middle of the rim, and how much of the rim the drink fills.
 const TOP := Vector2(130, 118)
 const FULL := 0.88
@@ -25,6 +24,8 @@ const GLASS_FLOOR := 226.0
 var _cup: Cup
 var _porcelain: Texture2D
 var _glass: Texture2D
+## The place of the one that is there.
+var _picture_place: Rect2
 var _live: Control
 var _front: Control
 var _steam: ColorRect
@@ -47,12 +48,14 @@ func show_cup(cup: Cup) -> void:
 	var drink := Content.drink(cup.drink_id)
 	_porcelain = null
 	_glass = null
+	var picture: StringName
 	if not drink.layers.is_empty():
-		_glass = Art.picture(&"glass_tall" if &"ice" in drink.steps else &"glass_short")
-	elif &"latte_art" in drink.steps:
-		_porcelain = Art.picture(&"cup_latte")
+		picture = &"glass_tall" if &"ice" in drink.steps else &"glass_short"
+		_glass = Art.picture(picture)
 	else:
-		_porcelain = Art.picture(&"cup_mug" if &"v60" in drink.steps else &"cup_espresso")
+		picture = &"cup_latte" if &"latte_art" in drink.steps else (&"cup_mug" if &"v60" in drink.steps else &"cup_espresso")
+		_porcelain = Art.picture(picture)
+	_picture_place = Art.place(picture)
 	_steam.visible = not &"ice" in drink.steps
 	queue_redraw()
 	_live.queue_redraw()
@@ -103,7 +106,7 @@ func _draw() -> void:
 		return
 	_place(self)
 	if _porcelain != null:
-		draw_texture_rect(_porcelain, PICTURE, false)
+		draw_texture_rect(_porcelain, _picture_place, false)
 	elif _glass != null:
 		Art.shadow(self, Vector2(142, 236), Vector2(96, 19), 0.75)
 
@@ -111,7 +114,7 @@ func _draw() -> void:
 func _draw_front(on: CanvasItem) -> void:
 	_place(on)
 	if _glass != null:
-		on.draw_texture_rect(_glass, PICTURE, false)
+		on.draw_texture_rect(_glass, _picture_place, false)
 
 
 func _draw_drink(on: CanvasItem) -> void:
@@ -173,15 +176,15 @@ func _draw_layers(on: CanvasItem, drink: Drink) -> void:
 	var is_mixed: bool = build != null and build.values["layers_correct"] < build.values["layers_total"]
 	var full := 0.0
 	for layer in drink.layers:
-		full += BuildStation.LIQUIDS[layer]["amount"]
+		full += BuildRules.LIQUIDS[layer]["amount"]
 	var low := GLASS_FLOOR
 	var color := Color.TRANSPARENT
 	for layer in drink.layers:
 		var below := color
-		color = _foam() if layer == &"milk" else BuildStation.LIQUIDS[layer]["tint"]
+		color = _foam() if layer == &"milk" else BuildRules.LIQUIDS[layer]["tint"]
 		if is_mixed:
 			color = LATTE if &"milk" in drink.layers else Art.COFFEE.lerp(Art.CREMA, 0.16)
-		var high: float = low - (GLASS_FLOOR - top) * (BuildStation.LIQUIDS[layer]["amount"] as float) / full
+		var high: float = low - (GLASS_FLOOR - top) * (BuildRules.LIQUIDS[layer]["amount"] as float) / full
 		_draw_part(on, low, high, color, color, low == GLASS_FLOOR)
 		if below.a > 0.0 and not is_mixed:
 			_draw_part(on, low + 13.0, low - 17.0, below, color, false)

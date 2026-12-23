@@ -96,25 +96,25 @@ func test_book_stops_the_steam(t: TestContext) -> void:
 	var at := Vector2(500, 330)
 	_touch(t, at, 21, true)
 	await _frames(t, 40)
-	t.check(steam.zone != SteamStation.Zone.OFF, "the steam is on")
+	t.check(steam.rules.zone != SteamRules.Zone.OFF, "the steam is on")
 	# A second finger opens the book while the first one holds.
 	_tap(t, _button("%BookButton"), 22)
 	t.check(_book.visible and t.tree.paused, "the book is open")
-	t.equal(steam.zone, SteamStation.Zone.OFF, "the hold ended")
-	var before := [steam.temp_c, steam.foam, steam.tip, steam._clock]
+	t.equal(steam.rules.zone, SteamRules.Zone.OFF, "the hold ended")
+	var before := [steam.rules.temp_c, steam.rules.foam, steam.rules.tip, steam._clock]
 	await _frames(t, 90)
 	_touch(t, at, 21, false)
 	_touch(t, at, 23, true)
 	_touch(t, at, 23, false)
 	await _frames(t, 5)
-	t.equal([steam.temp_c, steam.foam, steam.tip, steam._clock], before, "no time and no input for the station")
+	t.equal([steam.rules.temp_c, steam.rules.foam, steam.rules.tip, steam._clock], before, "no time and no input for the station")
 	t.check(_book.visible, "the first finger pressed nothing in the book")
 	_press("%CloseBook")
 	t.check(not _book.visible and not t.tree.paused and steam.is_visible_in_tree(), "back at the station")
-	t.near(steam.temp_c, before[0] as float, 0.0001, "the milk is as it was")
+	t.near(steam.rules.temp_c, before[0] as float, 0.0001, "the milk is as it was")
 	_touch(t, at, 24, true)
 	await _frames(t, 10)
-	t.check(steam.zone != SteamStation.Zone.OFF, "a new finger starts the steam again")
+	t.check(steam.rules.zone != SteamRules.Zone.OFF, "a new finger starts the steam again")
 	_touch(t, at, 24, false)
 	_close(t)
 
@@ -125,20 +125,20 @@ func test_book_stops_the_shot(t: TestContext) -> void:
 	var shot := _flow.station() as ExtractStation
 	(shot.get_node("%Action") as Button).pressed.emit()
 	await _frames(t, 120)
-	t.check(shot.is_pouring() and shot.seconds > 0.0, "the shot runs")
+	t.check(shot.is_pouring() and shot.rules.seconds > 0.0, "the shot runs")
 	for page: String in ["%BookButton", "%MenuButton"]:
 		_press(page)
-		var seconds := shot.seconds
+		var seconds := shot.rules.seconds
 		_touch(t, Vector2(1000, 630), 80, true)
 		_touch(t, Vector2(1000, 630), 80, false)
 		await _frames(t, 120)
-		t.near(shot.seconds, seconds, 0.0001, page + ": the shot waits")
+		t.near(shot.rules.seconds, seconds, 0.0001, page + ": the shot waits")
 		t.check(shot.is_pouring(), page + ": a tap does not stop it")
 		if t.tree.paused:
 			_key(t, KEY_ESCAPE)
 		t.check(not t.tree.paused, page + ": closed")
 		await _frames(t, 10)
-		t.check(shot.seconds > seconds, page + ": then it runs on")
+		t.check(shot.rules.seconds > seconds, page + ": then it runs on")
 	_close(t)
 
 
@@ -233,16 +233,16 @@ func test_portrait_and_a_focus_loss_pause_the_drink(t: TestContext) -> void:
 	for trouble: String in troubles:
 		(troubles[trouble][0] as Callable).call()
 		await _frames(t, 2)
-		var seconds := shot.seconds
+		var seconds := shot.rules.seconds
 		await _frames(t, 60)
-		t.near(shot.seconds, seconds, 0.0001, trouble + ": the shot waits")
+		t.near(shot.rules.seconds, seconds, 0.0001, trouble + ": the shot waits")
 		_main.open_menu()
 		(troubles[trouble][1] as Callable).call()
 		await _frames(t, 30)
-		t.near(shot.seconds, seconds, 0.0001, trouble + ": it still waits while the menu is open")
+		t.near(shot.rules.seconds, seconds, 0.0001, trouble + ": it still waits while the menu is open")
 		_main.close_page()
 		await _frames(t, 10)
-		t.check(shot.is_pouring() and shot.seconds > seconds, trouble + ": it runs on when the player is back")
+		t.check(shot.is_pouring() and shot.rules.seconds > seconds, trouble + ": it runs on when the player is back")
 	_close(t)
 
 
@@ -260,22 +260,22 @@ func test_a_held_finger_and_an_interruption(t: TestContext) -> void:
 	for trouble: String in troubles:
 		index += 10
 		# In the milk, because steam above it does not heat.
-		steam.tip = Vector2(0.5, 0.25)
+		steam.rules.tip = Vector2(0.5, 0.25)
 		_touch(t, at, index, true)
 		await _frames(t, 30)
-		t.check(steam.temp_c > SteamStation.START_C, trouble + ": the milk gets hot")
+		t.check(steam.rules.temp_c > SteamRules.START_C, trouble + ": the milk gets hot")
 		(troubles[trouble][0] as Callable).call()
 		await _frames(t, 2)
-		t.equal(steam.zone, SteamStation.Zone.OFF, trouble + ": the hold ended")
-		var heat := steam.temp_c
+		t.equal(steam.rules.zone, SteamRules.Zone.OFF, trouble + ": the hold ended")
+		var heat := steam.rules.temp_c
 		await _frames(t, 60)
 		(troubles[trouble][1] as Callable).call()
 		await _frames(t, 30)
-		t.near(steam.temp_c, heat, 0.0001, trouble + ": the milk did not get hotter, also after it")
+		t.near(steam.rules.temp_c, heat, 0.0001, trouble + ": the milk did not get hotter, also after it")
 		# The release never came. A new finger holds the station again.
 		_touch(t, at, index + 1, true)
 		await _frames(t, 10)
-		t.check(steam.temp_c > heat, trouble + ": a new finger works")
+		t.check(steam.rules.temp_c > heat, trouble + ": a new finger works")
 		_touch(t, at, index + 1, false)
 		# The same with a finger on a button of the station.
 		var fresh := steam.get_node("%Fresh") as Button
@@ -284,10 +284,10 @@ func test_a_held_finger_and_an_interruption(t: TestContext) -> void:
 		await _frames(t, 2)
 		(troubles[trouble][1] as Callable).call()
 		await _frames(t, 2)
-		t.check(steam.temp_c > SteamStation.START_C, trouble + ": the held button did nothing")
+		t.check(steam.rules.temp_c > SteamRules.START_C, trouble + ": the held button did nothing")
 		_tap(t, fresh, index + 3)
 		await _frames(t, 2)
-		t.near(steam.temp_c, SteamStation.START_C, 0.0001, trouble + ": a new tap on it works")
+		t.near(steam.rules.temp_c, SteamRules.START_C, 0.0001, trouble + ": a new tap on it works")
 	_close(t)
 
 

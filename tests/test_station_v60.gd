@@ -200,7 +200,7 @@ func test_the_pours_matter_after_a_good_bloom(t: TestContext) -> void:
 	for mark in station.marks:
 		_pour_to(station, mark, 0.88 if mark < 50.0 else 0.0)
 		_wait(station, 6.0)
-	t.check(station.quality() < 0.82, "centre pours after a good bloom: %.3f" % station.quality())
+	t.check(station.brew.quality() < 0.82, "centre pours after a good bloom: %.3f" % station.brew.quality())
 	station.free()
 
 
@@ -212,7 +212,7 @@ func test_the_bloom_matters(t: TestContext) -> void:
 		for mark in station.marks:
 			_pour_to(station, mark, bloom_radius if mark < 50.0 else 0.75)
 			_wait(station, 6.0)
-		qualities.append(station.quality())
+		qualities.append(station.brew.quality())
 		station.free()
 	t.check(qualities[1] < qualities[0] - 0.05, "a bad bloom %.3f, a good one %.3f" % [qualities[1], qualities[0]])
 
@@ -250,7 +250,7 @@ func test_pouring_on_the_bubbles_cuts_channels(t: TestContext) -> void:
 			for mark: float in station.marks.slice(2):
 				_wait(station, 6.0)
 				_pour_to(station, mark)
-			qualities.append(station.quality())
+			qualities.append(station.brew.quality())
 			station.free()
 		var loss := qualities[0] - qualities[1]
 		t.check(loss > 0.03 and loss < 0.2, "seed %d: mild, %.3f (waits) and %.3f" % [puzzle, qualities[0], qualities[1]])
@@ -319,11 +319,11 @@ func test_the_level_stops_at_the_rim_and_drains(t: TestContext) -> void:
 func test_level_control_counts(t: TestContext) -> void:
 	var station := _station(t)
 	_play(station)
-	var good := station.quality()
-	station.brew.over_g = V60Station.OVER_WINDOW_G
-	t.near(station.quality(), good, 0.0001, "a little over the line is free")
+	var good := station.brew.quality()
+	station.brew.over_g = V60Brew.OVER_WINDOW_G
+	t.near(station.brew.quality(), good, 0.0001, "a little over the line is free")
 	station.brew.over_g = 100.0
-	t.near(station.quality(), good - V60Station.WEIGHT_LEVEL, 0.0001, "a flood costs the whole weight")
+	t.near(station.brew.quality(), good - V60Brew.WEIGHT_LEVEL, 0.0001, "a flood costs the whole weight")
 	station.free()
 
 
@@ -336,7 +336,7 @@ func test_tolerance_helps_every_part(t: TestContext) -> void:
 			_pour_to(station, mark, 0.6)
 			_wait(station, 6.0)
 		t.near(station.brew.over_g, 0.0, 0.001, "only the coverage has a fault")
-		qualities.append(station.quality())
+		qualities.append(station.brew.quality(scale))
 		station.free()
 	t.check(qualities[1] > qualities[0] + 0.05, "wider tolerance %.3f, normal %.3f" % [qualities[1], qualities[0]])
 
@@ -496,10 +496,10 @@ func test_the_kettle_runs_dry_and_done_still_works(t: TestContext) -> void:
 func test_too_much_water_costs_quality(t: TestContext) -> void:
 	var station := _station(t)
 	_play(station)
-	var good := station.quality()
+	var good := station.brew.quality()
 	_wait(station, 5.0)
 	_pour_to(station, 285.0)
-	t.check(station.quality() < good - 0.2, "%.3f after 285 g, was %.3f" % [station.quality(), good])
+	t.check(station.brew.quality() < good - 0.2, "%.3f after 285 g, was %.3f" % [station.brew.quality(), good])
 	station.free()
 
 
@@ -786,7 +786,7 @@ func test_a_weak_cup_is_explained_with_a_wide_tolerance(t: TestContext) -> void:
 	station.tolerance_scale = 4.0
 	station.brew.water_g = 232.0
 	station.brew._missed = {&"dry": 0.22, &"hole": 0.0, &"wall": 0.0, &"channel": 0.0}
-	t.check(station.quality() >= Taste.THREE_STARS, "quality %.3f" % station.quality())
+	t.check(station.brew.quality(station.tolerance_scale) >= Taste.THREE_STARS, "quality %.3f" % station.brew.quality(station.tolerance_scale))
 	_press_done(station)
 	t.check(station.is_running() and "Dry" in _hint(station), "the station explains: %s" % _hint(station))
 	station.free()

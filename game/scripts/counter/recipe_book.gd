@@ -117,7 +117,7 @@ func _facts(drink: Drink) -> Array[String]:
 	if targets.has("scald_c"):
 		facts.append("Milk: %d to %d °C. Over %d °C it loses its sweetness." % [targets["temp_min_c"], targets["temp_max_c"], targets["scald_c"]])
 	if not drink.layers.is_empty():
-		var layers := drink.layers.map(func(layer: StringName) -> String: return (BuildStation.LIQUIDS[layer]["title"] as String).to_lower())
+		var layers := drink.layers.map(func(layer: StringName) -> String: return (BuildRules.LIQUIDS[layer]["title"] as String).to_lower())
 		if &"ice" in drink.steps:
 			layers.push_front("ice")
 		facts.append("In the glass, from the bottom: %s." % ", ".join(layers))
@@ -142,10 +142,11 @@ func _build_milks(milks: Array[Milk]) -> void:
 		var milk := milks[i]
 		var card := Rect2(i * 466, 4, 448, 300)
 		var bottle := Art.picture(MilkCard.picture_name(milk))
+		var area := Art.place(MilkCard.picture_name(milk))
 		_paint(func(on: CanvasItem) -> void:
 			Art.card_shadow(on, card)
 			Art.card(on, card)
-			MilkCard.draw_bottle(on, bottle, card.position + Vector2(92, 270)))
+			MilkCard.draw_bottle(on, bottle, area, card.position + Vector2(92, 270)))
 		var foam := "It makes the best foam." if milk.foam >= 1.0 else "It foams a little less, so add air a little longer."
 		_write(milk.name, Rect2(card.position + Vector2(174, 22), Vector2(264, 46)), 32)
 		_write("%s\n%s" % ["From cows." if milk.dairy else "From plants, without dairy.", foam], Rect2(card.position + Vector2(174, 78), Vector2(262, 204)), TEXT)

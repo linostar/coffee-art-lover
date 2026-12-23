@@ -142,26 +142,26 @@ const PLAY = {
     await clickButton(game, new RegExp(`^Use setting ${ideal}`));
   },
   async distribute(game) {
-    const clumps = await ask(game, 'xy(station.clumps)');
-    const route = await ask(game, 'station.shortest_route(station.clumps, station.entry, station.exit)');
+    const clumps = await ask(game, 'xy(station.rules.clumps)');
+    const route = await ask(game, 'station.rules.shortest_route(station.rules.clumps, station.rules.entry, station.rules.exit)');
     const finger = await ask(game, 'xy(station.basket_center() + station.HANDLE)');
-    const stops = [await ask(game, 'xy(station.entry)'), ...route.map((i) => clumps[i]), await ask(game, 'xy(station.exit)')];
+    const stops = [await ask(game, 'xy(station.rules.entry)'), ...route.map((i) => clumps[i]), await ask(game, 'xy(station.rules.exit)')];
     await drag(game, path(stops.map((stop) => add(stop, finger))));
   },
   async tamp(game) {
     const level = await ask(game, 'xy(station.level_center())');
     // The bed pushes the bubble away during each press, so press in stages.
     for (const mark of [0.35, 0.7, 0.96]) {
-      const back = await ask(game, 'xy(-station.tilt * station.UNITS_PER_DEGREE)');
+      const back = await ask(game, 'xy(-station.rules.tilt * station.UNITS_PER_DEGREE)');
       await drag(game, path([level, add(level, back)]));
-      await game.waitFor('a level tamper', async () => await ask(game, 'station.tilt.length()') < 0.3);
-      await hold(game, await ask(game, 'xy(station.tamper_center())'), async () => await ask(game, 'station.pressure') > mark);
+      await game.waitFor('a level tamper', async () => await ask(game, 'station.rules.tilt.length()') < 0.3);
+      await hold(game, await ask(game, 'xy(station.tamper_center())'), async () => await ask(game, 'station.rules.pressure') > mark);
     }
   },
   async extract(game, drink) {
     await clickButton(game, /^Start the shot/);
     if (!game.troubled) await shotWithTrouble(game);
-    await game.waitFor('the yield', async () => await ask(game, 'station.yield_g') > drink.targets.yield_g - 1);
+    await game.waitFor('the yield', async () => await ask(game, 'station.rules.yield_g') > drink.targets.yield_g - 1);
     await clickButton(game, /^Stop the shot/);
   },
   // Air near the surface up to the foam line, then a roll until the milk is hot enough.
@@ -170,7 +170,7 @@ const PLAY = {
     let at = [640, 360];
     await mouse.move(...at);
     await mouse.down();
-    const read = () => ask(game, '[station.temp_c, station.foam, station.target, station.level(), station.tip.x, station.tip.y, station.JUG.size.x, station.JUG.size.y]');
+    const read = () => ask(game, '[station.rules.temp_c, station.rules.foam, station.rules.target, station.rules.level(), station.rules.tip.x, station.rules.tip.y, station.JUG.size.x, station.JUG.size.y]');
     for (let [temp, foam, target, level, x, y, wide, high] = await read(); temp < 62; [temp, foam, target, level, x, y] = await read()) {
       const [goalX, goalY] = foam < target ? [0, level - 0.05] : [0.5, level - 0.2];
       at = add(at, [((goalX - x) * wide) / 2, -(goalY - y) * high]);
@@ -220,15 +220,15 @@ const PLAY = {
     }
   },
   async ice(game) {
-    const pieces = [...Array(await ask(game, 'station._pieces.size()')).keys()];
+    const pieces = [...Array(await ask(game, 'station.rules.pieces.size()')).keys()];
     const shapes = [];
-    for (const i of pieces) shapes.push(await ask(game, `xy(station._pieces[${i}].cells)`));
-    const cells = pack(shapes, await ask(game, 'station.COLS'), await ask(game, 'station.LINE_ROW'), await ask(game, 'station.ROWS'));
+    for (const i of pieces) shapes.push(await ask(game, `xy(station.rules.pieces[${i}].cells)`));
+    const cells = pack(shapes, await ask(game, 'station.rules.COLS'), await ask(game, 'station.rules.LINE_ROW'), await ask(game, 'station.rules.ROWS'));
     const stage = await ask(game, 'xy(station._stage.position)');
     for (const i of pieces) {
       const from = add(stage, await ask(game, `xy(station.slot_rect(${i}).get_center())`));
       const [x, y] = cells[i];
-      const to = await ask(game, `xy(station.GRID_AT + (xy_at(${x}, ${y}) + station._pieces[${i}].size / 2.0) * station.CELL - station._pieces[${i}].lift())`);
+      const to = await ask(game, `xy(station.GRID_AT + (xy_at(${x}, ${y}) + station.rules.pieces[${i}].size / 2.0) * station.CELL - station._pieces[${i}].lift())`);
       await drag(game, path([from, add(stage, to)]), 8);
       await wait(game, 200);
     }
@@ -240,7 +240,7 @@ const PLAY = {
       const jug = add(stage, await ask(game, `xy(station.jug_rect("${layer}").get_center())`));
       await game.page.mouse.click(...jug);
       await wait(game, 200);
-      await hold(game, zone, async () => await ask(game, 'station.level() >= station.mark_level(0.96)'));
+      await hold(game, zone, async () => await ask(game, 'station.rules.level() >= station.rules.mark_level(0.96)'));
       await wait(game, 400);
     }
   },
@@ -251,7 +251,7 @@ async function shotWithTrouble(game) {
   game.troubled = true;
   const { page } = game;
   const canvas = page.locator('canvas');
-  await game.waitFor('the first drops', async () => await ask(game, 'station.yield_g') > 0);
+  await game.waitFor('the first drops', async () => await ask(game, 'station.rules.yield_g') > 0);
   const troubles = {
     'recipe book': [() => clickButton(game, /^Recipe book/), () => clickButton(game, /^Close/)],
     rotation: [() => page.setViewportSize({ width: 720, height: 1280 }), () => page.setViewportSize(DESKTOP.viewport)],
@@ -260,13 +260,13 @@ async function shotWithTrouble(game) {
   for (const [name, [start, end]] of Object.entries(troubles)) {
     await start();
     await wait(game, 300);
-    const before = await ask(game, 'counter.get_node("%DrinkFlow")._screen.seconds');
+    const before = await ask(game, 'counter.get_node("%DrinkFlow")._screen.rules.seconds');
     await wait(game, 700);
     if (name === 'recipe book') await game.page.screenshot({ path: join(shotDir, 'mouse', 'recipe-book.png') });
-    const after = await ask(game, 'counter.get_node("%DrinkFlow")._screen.seconds');
+    const after = await ask(game, 'counter.get_node("%DrinkFlow")._screen.rules.seconds');
     assert(before > 0 && after === before, `the shot runs on in a ${name}: ${before} s, then ${after} s`);
     await end();
-    await game.waitFor(`the shot after a ${name}`, async () => await ask(game, 'station.seconds') > after);
+    await game.waitFor(`the shot after a ${name}`, async () => await ask(game, 'station.rules.seconds') > after);
   }
 }
 

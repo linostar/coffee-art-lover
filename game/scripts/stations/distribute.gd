@@ -4,32 +4,18 @@ extends Station
 ##
 ## The needles start in the notch on the left and must leave through the notch on the right. The
 ## finger takes the end of the handle, below and left of the needles, so it does not hide the
-## coffee ahead. The needles trail the finger by SLACK, which smooths a shaking hand and makes a
-## resting finger free. When the stroke ends, "Try again" gives the same bed back and "Done"
-## accepts it. Needles that come out in the middle leave a new clump, so the way out counts.
+## coffee ahead. When the stroke ends, "Try again" gives the same bed back and "Done" accepts it.
 ##
-## The limit is the shortest route from notch to notch plus SPARE. _make_puzzle keeps only beds
-## where at most one simple rule (simple_routes) fits, so the player must plan.
+## DistributeRules has the puzzle: the clumps, the limit of the stroke, and what the needles do.
 ## All points are relative to the basket centre, in base units.
 
 ## SPENT: the stroke is over, but the finger is still down, so no button shows yet.
 enum Phase { READY, COMBING, SPENT, ENDED }
 
 const BED_RADIUS := 235.0
-## The needles stop here, so that the comb stays inside the wall.
-const NEEDLE_REACH := 209.0
 ## From the needles to the end of the handle, where the finger is.
 const HANDLE := Vector2(-70, 88)
 const GRAB_RADIUS := 80.0
-const HIT_RADIUS := 42.0
-const EXIT_RADIUS := 45.0
-const SPARE := 0.2
-const SLACK := 10.0
-const MIN_STEP := 3.0
-const NOTCH_HEIGHT := 150.0
-const CLUMP_REACH := 178.0
-const CLUMP_GAP := 98.0
-const NOTCH_GAP := 60.0
 
 ## Around the middle of the tool, turned a little, so that the grooves are apart in every direction.
 const NEEDLES: Array[Vector2] = [Vector2(12.4, 2.0), Vector2(2.0, 12.4), Vector2(-11.2, 5.7), Vector2(-8.9, -8.9), Vector2(5.7, -11.2)]
@@ -48,7 +34,7 @@ const INSTRUCTIONS: Dictionary[StringName, String] = {
 }
 
 ## The mean radius of a drawn clump, and SPAN of clump.gdshader. A clump and half the trail together
-## are HIT_RADIUS, so the comb touches a clump when it breaks.
+## are DistributeRules.HIT_RADIUS, so the comb touches a clump when it breaks.
 const CLUMP_RADIUS := 26.0
 const CLUMP_SPAN := 1.7
 ## The combed coffee is drawn in parts of this length, so that a later part lies on an earlier one.
@@ -64,25 +50,15 @@ const GAP := 0.15
 ## Units for each second from where on the comb sounds full.
 const COMB_SPEED := 420.0
 
-var clumps := PackedVector2Array()
-var stroke_left := 0.0
-## Where the needles go in and out.
-var entry := Vector2.ZERO
-var exit := Vector2.ZERO
+var rules := DistributeRules.new()
 
 var _phase := Phase.READY
-var _limit := 1.0
-var _cleared: Array[bool] = []
 ## Seconds since each clump broke, for the crumble.
 var _broken_for: Array[float] = []
-var _needle := Vector2.ZERO
 ## From the finger to the needles, in station coordinates, so that taking the tool never moves it.
 var _grip := Vector2.ZERO
 ## The bed moved under the finger (a rotated phone): the next drag only finds the finger again.
 var _regrip := false
-## The needles came out in the middle and left a clump at the end of the path.
-var _new_clump := false
-var _path := PackedVector2Array()
 ## The drawn tool: it glides to the needle position, and 1.0 means lifted out of the coffee.
 var _tool_at := TOOL_REST
 var _lift := 1.0
@@ -102,11 +78,13 @@ var _tags: Control
 var _crumbs: Control
 var _needles: Control
 var _handle: TextureRect
+## Its place, from the needles.
+var _handle_at := Vector2.ZERO
 var _handle_shadow: TextureRect
 var _coffee := ShaderMaterial.new()
 ## Across a line of the trail: clear, full, clear.
 var _soft_edge := GradientTexture2D.new()
-## Where in `_path` the last part of the trail starts.
+## Where in the path the last part of the trail starts.
 var _part_from := 0
 
 @onready var _basket: Control = $Basket
@@ -122,7 +100,7 @@ var _part_from := 0
 
 func _ready() -> void:
 	Art.backdrop(self, pictures, Art.OAK)
-	Art.picture_rect(_basket, StringName("%s_basket" % pictures), Rect2(-290, -290, 640, 780))
+	Art.picture_rect(_basket, StringName("%s_basket" % pictures))
 	_bead = Art.picture(StringName("%s_bead" % pictures))
 	# The coffee shader is on the screen from the start, or the first stroke waits for it.
 	_chutes = Art.layer(_basket, _draw_chutes)
@@ -142,10 +120,11 @@ func _ready() -> void:
 	_crumbs = Art.layer(_clump_layer, _draw_clumps)
 	(_crumbs.material as ShaderMaterial).shader = preload("res://shaders/clump.gdshader")
 	var handle := StringName("%s_tool" % pictures)
-	_handle_shadow = Art.picture_rect(_tool, handle, Rect2(0, 0, 120, 112))
+	_handle_shadow = Art.picture_rect(_tool, handle)
 	_handle_shadow.modulate = Color(Art.PLUM * 0.5, 0.42)
 	_needles = Art.layer(_tool, _draw_needles, false)
-	_handle = Art.picture_rect(_tool, handle, Rect2(0, 0, 120, 112))
+	_handle = Art.picture_rect(_tool, handle)
+	_handle_at = _handle.position
 	_retry.pressed.connect(_reset)
 	_done.pressed.connect(_on_done)
 	resized.connect(_place)
@@ -155,18 +134,8 @@ func basket_center() -> Vector2:
 	return size / 2.0 + Vector2(0, 24)
 
 
-func clumps_left() -> int:
-	return mini(_cleared.count(false) + int(_new_clump), clumps.size())
-
-
-func combed_length() -> float:
-	return _limit - stroke_left
-
-
 func _station_begin(params: Dictionary) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(int(params.get("seed", 0)))
-	_make_puzzle(rng)
+	rules.begin(int(params.get("seed", 0)), tolerance_scale)
 	_place()
 	_reset()
 
@@ -177,14 +146,14 @@ func _station_input(event: InputEvent) -> void:
 	if touch == null:
 		if _phase == Phase.COMBING:
 			if _regrip:
-				_grip = _needle - at
+				_grip = rules.needle - at
 				_regrip = false
-			_comb_to((at + _grip).limit_length(NEEDLE_REACH))
+			_comb_to((at + _grip).limit_length(DistributeRules.NEEDLE_REACH))
 	elif touch.pressed and _phase == Phase.READY:
-		var tool_part := at - basket_center() - entry
+		var tool_part := at - basket_center() - rules.entry
 		if tool_part.distance_to(Geometry2D.get_closest_point_to_segment(tool_part, Vector2.ZERO, HANDLE)) <= GRAB_RADIUS:
 			_phase = Phase.COMBING
-			_grip = entry - at
+			_grip = rules.entry - at
 			_regrip = false
 	else:
 		# A release, or a second press after a lost release.
@@ -196,19 +165,19 @@ func _station_input(event: InputEvent) -> void:
 
 
 func _station_advance(delta: float) -> void:
-	var goal := _needle if _phase != Phase.ENDED else TOOL_REST
+	var goal := rules.needle if _phase != Phase.ENDED else TOOL_REST
 	_tool_at = _tool_at.lerp(goal, 1.0 - exp(-delta * (7.0 if _phase == Phase.ENDED else 45.0)))
 	_clock += delta
 	if delta > 0.0:
-		var speed := (combed_length() - _combed_before) / delta if _phase == Phase.COMBING else 0.0
+		var speed := (rules.combed_length() - _combed_before) / delta if _phase == Phase.COMBING else 0.0
 		_combing = lerpf(_combing, clampf(speed / COMB_SPEED, 0.0, 1.0), 1.0 - exp(-delta * 14.0))
-	_combed_before = combed_length()
+	_combed_before = rules.combed_length()
 	# After the stroke the tool goes through the air to its place, and lies down there.
 	var is_down := _phase == Phase.COMBING or (_phase == Phase.ENDED and _tool_at.distance_to(TOOL_REST) < 60.0)
 	_lift = move_toward(_lift, 0.0 if is_down else 1.0, delta * 7.0)
 	_move_tool()
-	for i in clumps.size():
-		if _cleared[i] and _broken_for[i] < CRUMBLE_SECONDS:
+	for i in rules.clumps.size():
+		if rules.cleared[i] and _broken_for[i] < CRUMBLE_SECONDS:
 			_broken_for[i] += delta
 			_crumbs.queue_redraw()
 
@@ -223,162 +192,41 @@ func _assist_values() -> Dictionary:
 	return {"clumps_left": 0}
 
 
-## The order of the shortest path from `start` through all points to `end`.
-## ponytail: tries every order (with a cut-off), good for up to 8 points.
-static func shortest_route(points: PackedVector2Array, start: Vector2, end: Vector2) -> Array[int]:
-	# The best simple route is a good first guess: it cuts most of the search.
-	var best := {"length": INF, "route": [] as Array[int]}
-	for route in simple_routes(points, start):
-		var length := route_length(points, route, start, end)
-		if length < best["length"]:
-			best = {"length": length, "route": route}
-	_search(points, [] as Array[int], start, end, 0.0, best)
-	return best["route"]
-
-
-static func _search(points: PackedVector2Array, route: Array[int], at: Vector2, end: Vector2, length: float, best: Dictionary) -> void:
-	if length + at.distance_to(end) >= best["length"]:
-		return
-	if route.size() == points.size():
-		best["length"] = length + at.distance_to(end)
-		best["route"] = route.duplicate()
-		return
-	for i in points.size():
-		if i not in route:
-			route.append(i)
-			_search(points, route, points[i], end, length + at.distance_to(points[i]), best)
-			route.pop_back()
-
-
-## The orders that a player finds without a plan: from left to right, always to the nearest clump,
-## and round the rim in both directions.
-static func simple_routes(points: PackedVector2Array, start: Vector2) -> Array[Array]:
-	var sweep: Array[int] = []
-	sweep.assign(range(points.size()))
-	var around := sweep.duplicate()
-	sweep.sort_custom(func(a: int, b: int) -> bool: return points[a].x < points[b].x)
-	around.sort_custom(func(a: int, b: int) -> bool: return fposmod(start.angle_to(points[a]), TAU) < fposmod(start.angle_to(points[b]), TAU))
-	var back := around.duplicate()
-	back.reverse()
-	return [sweep, nearest_route(points, start), around, back]
-
-
-static func nearest_route(points: PackedVector2Array, start: Vector2) -> Array[int]:
-	var route: Array[int] = []
-	var at := start
-	while route.size() < points.size():
-		var next := -1
-		for i in points.size():
-			if i not in route and (next < 0 or at.distance_to(points[i]) < at.distance_to(points[next])):
-				next = i
-		route.append(next)
-		at = points[next]
-	return route
-
-
-static func route_length(points: PackedVector2Array, route: Array[int], start: Vector2, end: Vector2) -> float:
-	var length := 0.0
-	var at := start
-	for i in route:
-		length += at.distance_to(points[i])
-		at = points[i]
-	return length + at.distance_to(end)
-
-
-func _make_puzzle(rng: RandomNumberGenerator) -> void:
-	var count := rng.randi_range(5, 7)
-	var best := 0.0
-	# About one bed in eight is good. If none is, the last one can still be solved.
-	for attempt in 100:
-		entry = _notch(rng, -1.0)
-		exit = _notch(rng, 1.0)
-		clumps = _scatter(rng, count)
-		best = route_length(clumps, shortest_route(clumps, entry, exit), entry, exit)
-		# A player can cut corners, so a rule must be clearly too long to count as a trap.
-		var fits := func(route: Array[int]) -> bool: return route_length(clumps, route, entry, exit) <= best * (1.0 + SPARE) + HIT_RADIUS
-		if simple_routes(clumps, entry).filter(fits).size() <= 1:
-			break
-	_limit = best * (1.0 + SPARE * tolerance_scale)
-
-
-func _notch(rng: RandomNumberGenerator, side: float) -> Vector2:
-	var y := rng.randf_range(-NOTCH_HEIGHT, NOTCH_HEIGHT)
-	return Vector2(side * sqrt(NEEDLE_REACH * NEEDLE_REACH - y * y), y)
-
-
-func _scatter(rng: RandomNumberGenerator, count: int) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	while points.size() < count:
-		points.clear()
-		for attempt in 60:
-			var point := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * CLUMP_REACH
-			var free := minf(point.distance_to(entry), point.distance_to(exit)) >= NOTCH_GAP
-			for other in points:
-				free = free and point.distance_to(other) >= CLUMP_GAP
-			if free and points.size() < count:
-				points.append(point)
-	return points
-
-
 ## Brings the whole bed and the whole stroke back.
 func _reset() -> void:
 	_phase = Phase.READY
-	stroke_left = _limit
-	_new_clump = false
-	_path = PackedVector2Array([entry])
-	_cleared.resize(clumps.size())
-	_cleared.fill(false)
-	_broken_for.resize(clumps.size())
+	rules.reset()
+	_broken_for.resize(rules.clumps.size())
 	_broken_for.fill(0.0)
-	_needle = entry
-	_tool_at = entry
+	_tool_at = rules.entry
 	_lift = 1.0
 	_instruction.text = INSTRUCTIONS[&"start"]
 	_show_state()
 
 
 func _comb_to(to: Vector2) -> void:
-	var gap := _needle.distance_to(to)
-	if gap < SLACK + MIN_STEP:
+	var before := rules.clumps_left()
+	if not rules.comb_to(to):
 		return
-	var from := _needle
-	_needle = from.move_toward(to, minf(gap - SLACK, stroke_left))
-	stroke_left = maxf(stroke_left - from.distance_to(_needle), 0.0)
-	_path.append(_needle)
-	_break_clumps(from, _needle)
-	if stroke_left < 1.0 or (clumps_left() == 0 and _is_at_exit()):
+	for i in before - rules.clumps_left():
+		feedback.emit(&"clump_broken")
+	_show_state()
+	if rules.is_used_up() or (rules.clumps_left() == 0 and rules.is_at_exit()):
 		_end_stroke()
 
 
-func _is_at_exit() -> bool:
-	return _needle.distance_to(exit) <= EXIT_RADIUS
-
-
-func _break_clumps(from: Vector2, to: Vector2) -> void:
-	for i in clumps.size():
-		if not _cleared[i] and _distance(i, from, to) <= HIT_RADIUS:
-			_cleared[i] = true
-			feedback.emit(&"clump_broken")
-	_show_state()
-
-
-func _distance(clump: int, from: Vector2, to: Vector2) -> float:
-	return clumps[clump].distance_to(Geometry2D.get_closest_point_to_segment(clumps[clump], from, to))
-
-
 func _end_stroke() -> void:
-	if clumps_left() == clumps.size() and stroke_left >= 1.0:
+	if not rules.end_stroke():
 		_reset()
 		return
 	_phase = Phase.SPENT
-	_new_clump = not _is_at_exit()
-	if clumps_left() == 0:
+	if rules.clumps_left() == 0:
 		_instruction.text = INSTRUCTIONS[&"even"]
-	elif stroke_left < 1.0 and _new_clump:
+	elif rules.is_used_up() and rules.new_clump:
 		_instruction.text = INSTRUCTIONS[&"used_up_inside"]
-	elif stroke_left < 1.0:
+	elif rules.is_used_up():
 		_instruction.text = INSTRUCTIONS[&"used_up"]
-	elif _new_clump:
+	elif rules.new_clump:
 		_instruction.text = INSTRUCTIONS[&"came_out"]
 	else:
 		_instruction.text = INSTRUCTIONS[&"clumps"]
@@ -388,7 +236,7 @@ func _end_stroke() -> void:
 func _on_done() -> void:
 	_done.hide()
 	_retry.hide()
-	_finish(1.0 - float(clumps_left()) / clumps.size(), {"clumps_left": clumps_left()})
+	_finish(rules.quality(), {"clumps_left": rules.clumps_left()})
 
 
 func _place() -> void:
@@ -400,11 +248,10 @@ func _place() -> void:
 func _show_state() -> void:
 	for part: Control in [_instruction, _stroke_label, _clumps_label, _tool, _tags]:
 		part.visible = not assist
-	# Under 1 unit the stroke is over, so a rounding rest does not show as 1 %.
-	_stroke_label.text = "Stroke left\n%d %%" % (ceili(100.0 * (stroke_left / _limit)) if stroke_left >= 1.0 else 0)
-	_clumps_label.text = "Clumps left\n%d" % clumps_left()
+	_stroke_label.text = "Stroke left\n%d %%" % (0 if rules.is_used_up() else ceili(100.0 * (rules.stroke_left / rules.limit)))
+	_clumps_label.text = "Clumps left\n%d" % rules.clumps_left()
 	_done.visible = _phase == Phase.ENDED
-	_retry.visible = _phase == Phase.ENDED and clumps_left() > 0
+	_retry.visible = _phase == Phase.ENDED and rules.clumps_left() > 0
 	_draw_trail()
 	_move_tool()
 	_chutes.queue_redraw()
@@ -418,7 +265,7 @@ func _show_state() -> void:
 
 ## Only the last part of the trail changes.
 func _draw_trail() -> void:
-	if _path.size() < 2:
+	if rules.path.size() < 2:
 		for part in _trails.get_children():
 			part.free()
 		_part_from = 0
@@ -426,18 +273,18 @@ func _draw_trail() -> void:
 	if _trails.get_child_count() == 0:
 		_add_trail_part()
 	var lines := _trails.get_child(-1).get_children()
-	(lines[0] as Line2D).points = _path.slice(_part_from)
+	(lines[0] as Line2D).points = rules.path.slice(_part_from)
 	# The grooves start earlier: the new coffee covers the ends of the last ones.
 	var from := _part_from
-	while from > 0 and _path[from].distance_to(_path[_part_from]) < TRAIL_WIDTH:
+	while from > 0 and rules.path[from].distance_to(rules.path[_part_from]) < TRAIL_WIDTH:
 		from -= 1
 	for i in range(1, lines.size()):
-		(lines[i] as Line2D).points = _path.slice(from)
+		(lines[i] as Line2D).points = rules.path.slice(from)
 	var length := 0.0
-	for i in range(_part_from + 1, _path.size()):
-		length += _path[i - 1].distance_to(_path[i])
+	for i in range(_part_from + 1, rules.path.size()):
+		length += rules.path[i - 1].distance_to(rules.path[i])
 	if length >= TRAIL_PART:
-		_part_from = _path.size() - 1
+		_part_from = rules.path.size() - 1
 		_add_trail_part()
 
 
@@ -481,7 +328,7 @@ func notch_gap(at: Vector2) -> PackedVector2Array:
 
 ## The two gaps in the rim, with coffee in them.
 func _draw_chutes(on: CanvasItem) -> void:
-	for at: Vector2 in [entry, exit] if not assist else []:
+	for at: Vector2 in [rules.entry, rules.exit] if not assist else []:
 		var dark := CHUTE.darkened(0.5)
 		on.draw_polygon(notch_gap(at), [CHUTE, dark, dark, CHUTE])
 
@@ -489,8 +336,8 @@ func _draw_chutes(on: CanvasItem) -> void:
 func _draw_rim(on: CanvasItem) -> void:
 	if assist:
 		return
-	_draw_notch(on, entry)
-	_draw_notch(on, exit)
+	_draw_notch(on, rules.entry)
+	_draw_notch(on, rules.exit)
 	_draw_beads(on)
 
 
@@ -508,8 +355,8 @@ func _draw_notch(on: CanvasItem, at: Vector2) -> void:
 ## The stroke that is left, as beads on the rim: a full bead is still there, a used one is a small
 ## hole. The beads start at the top, and there are none on the two gaps.
 func _draw_beads(on: CanvasItem) -> void:
-	var full := stroke_left / _limit * BEADS
-	var gaps: Array[float] = [fposmod(exit.angle() + PI / 2.0, TAU), fposmod(entry.angle() + PI / 2.0, TAU)]
+	var full := rules.stroke_left / rules.limit * BEADS
+	var gaps: Array[float] = [fposmod(rules.exit.angle() + PI / 2.0, TAU), fposmod(rules.entry.angle() + PI / 2.0, TAU)]
 	for i in BEADS:
 		var turn := (i + 0.5) / BEADS * (TAU - 4.0 * GAP)
 		for gap in gaps:
@@ -536,7 +383,7 @@ func tag_rect(at: Vector2) -> Rect2:
 func _draw_tags(on: CanvasItem) -> void:
 	for words: Label in [_stroke_label, _clumps_label]:
 		Art.tag(on, words.position + words.size / 2.0 - _basket.position, Vector2(100, 58))
-	for tag: Array in [[entry, "In"], [exit, "Out"]]:
+	for tag: Array in [[rules.entry, "In"], [rules.exit, "Out"]]:
 		var out := (tag[0] as Vector2).normalized()
 		var to_right := signf(out.x)
 		var way := out * to_right
@@ -552,23 +399,23 @@ func _draw_tags(on: CanvasItem) -> void:
 
 ## A clump in the bed, without its uneven edge.
 func clump_rect(i: int) -> Rect2:
-	return Rect2(clumps[i], Vector2.ZERO).grow(CLUMP_RADIUS)
+	return Rect2(rules.clumps[i], Vector2.ZERO).grow(CLUMP_RADIUS)
 
 
 ## The clump shader does the shape and the light. The colour only gives it the number of the shape.
 func _draw_clumps(on: CanvasItem) -> void:
-	for i in clumps.size():
+	for i in rules.clumps.size():
 		var t := clampf(_broken_for[i] / CRUMBLE_SECONDS, 0.0, 1.0)
 		var eased := 1.0 - pow(1.0 - t, 3.0)
-		if _cleared[i]:
+		if rules.cleared[i]:
 			for crumb in 12:
 				var way := Vector2.from_angle(crumb * 2.4 + i) * (14.0 + 3.4 * crumb) * eased
 				var hop := Vector2(0, -26.0 * sin(PI * t))
-				_draw_clump(on, crumb, clumps[i] + way + hop, 5.5 - 2.0 * eased - (crumb % 3) * 0.6)
+				_draw_clump(on, crumb, rules.clumps[i] + way + hop, 5.5 - 2.0 * eased - (crumb % 3) * 0.6)
 		if eased < 0.98:
 			_draw_clump(on, i, clump_rect(i).get_center(), CLUMP_RADIUS * (1.0 - eased))
-	if _new_clump:
-		_draw_clump(on, 0, _needle, CLUMP_RADIUS)
+	if rules.new_clump:
+		_draw_clump(on, 0, rules.needle, CLUMP_RADIUS)
 
 
 func _draw_clump(on: CanvasItem, shape: int, at: Vector2, radius: float) -> void:
@@ -576,9 +423,8 @@ func _draw_clump(on: CanvasItem, shape: int, at: Vector2, radius: float) -> void
 
 
 func _move_tool() -> void:
-	var picture := Vector2(-110, 10)
-	_handle.position = _tool_at + picture + Vector2(0, -16.0 * _lift)
-	_handle_shadow.position = _tool_at + picture + Vector2(4, 6) + Vector2(12, 16) * _lift
+	_handle.position = _tool_at + _handle_at + Vector2(0, -16.0 * _lift)
+	_handle_shadow.position = _tool_at + _handle_at + Vector2(4, 6) + Vector2(12, 16) * _lift
 	_needles.position = _tool_at
 	_needles.queue_redraw()
 

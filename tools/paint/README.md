@@ -1,10 +1,11 @@
 # The painter
 
-It bakes the pictures of `game/art/`.
+It bakes the pictures of `game/art/` and writes their places to `game/data/pictures.json`.
 
 ```sh
 tools/paint/paint.sh            # all pictures, about 10 seconds
 tools/paint/paint.sh extract    # only the pictures whose name starts with "extract"
+tools/paint/paint.sh --places   # only pictures.json, without painting, a window or the GPU
 ```
 
 It needs the GPU, so it opens a small window. The same shader gives the same picture. This folder is
@@ -17,6 +18,13 @@ a Godot project of its own, so nothing here can enter the export of the game.
 | `strokes.gdshader` | The brush strokes. They take colour and direction from the underpainting |
 | `bake.gd` | Runs the steps. The keys of a `BAKE` line are at its top |
 | `build/paint/<name>_under.png`, `<name>.png` | The underpainting and the lossless picture, to look at |
+
+## Places
+
+The `BAKE` lines are the only source of the places. The game reads them with `Art.place(name)` from
+`pictures.json`, and `Art.picture_rect()` uses them by itself. Never copy a place into the game code, and
+never edit the file. After a change of a `BAKE` line, bake the picture again: that also writes the file.
+`tests/test_art.gd` fails when the file is old.
 
 ## Paint a station
 

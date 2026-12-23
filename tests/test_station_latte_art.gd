@@ -820,7 +820,7 @@ func test_each_fault_has_a_text(t: TestContext) -> void:
 			for turns: int in [0, 14]:
 				var parts := PourPattern.read(_mask(id + "-good"), _record(layers, turns, 0.8), id)._parts(id)
 				for fault in parts:
-					t.check(LatteArtStation.CAUSES.has(fault) or fault == &"no_cut", "a text for %s" % fault)
+					t.check(CupAdvice.ART_CAUSES.has(fault) or fault == &"no_cut", "a text for %s" % fault)
 
 
 func test_the_ring_moves_to_the_next_stop(t: TestContext) -> void:
@@ -859,7 +859,7 @@ func test_the_named_cause_is_true(t: TestContext) -> void:
 		t.equal(after.pattern, art, name + ": repaired")
 		t.check(after.quality >= 0.75, "%s: repaired, quality %.2f" % [name, after.quality])
 		seen[pair["cause"]] = true
-	for cause in LatteArtStation.CAUSES:
+	for cause in CupAdvice.ART_CAUSES:
 		# The pen has its own test.
 		t.check(seen.has(String(cause)) or cause == &"scribble", "a pour for the cause %s" % cause)
 
@@ -1004,7 +1004,7 @@ func test_lines_fit_between_the_corner_buttons(t: TestContext) -> void:
 	var station := _station(t)
 	var lines: Dictionary[String, Array] = {"Instruction": LatteArtStation.INSTRUCTIONS.values(), "Message": [LatteArtStation.CUT_NOW]}
 	lines["Message"] += LatteArtStation.TECHNIQUES.values() + LatteArtStation.NEXT.values()
-	for cause: Array in LatteArtStation.CAUSES.values():
+	for cause: Array in CupAdvice.ART_CAUSES.values():
 		lines["Message"].append(LatteArtStation.RESTART % cause)
 		lines["Message"].append(LatteArtStation.WRONG % ["rosetta", "tulip", cause[1]])
 	for id in lines:

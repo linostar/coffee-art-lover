@@ -1,0 +1,23 @@
+[
+	{"text": "It should smell like a flower garden.", "likes": ["floral"]},
+	{"text": "I put lemon in everything.", "likes": ["citrus"]},
+	{"text": "At home I mostly drink black tea.", "likes": ["black tea"]},
+	{"text": "I like it sweet, like brown sugar or caramel.", "likes": ["brown sugar", "caramel"]},
+	{"text": "Chocolate makes me happy.", "likes": ["chocolate"]},
+	{"text": "Chocolate, yes, but not too dark a roast.", "likes": ["chocolate"], "avoids": ["medium-dark"]},
+	{"text": "A little warm spice would be nice, like nutmeg.", "likes": ["nutmeg"]},
+	{"text": "I could eat hazelnuts all day.", "likes": ["hazelnut"]},
+	{"text": "No lemon for me today.", "avoids": ["citrus"]},
+	{"text": "I like a light roast.", "likes": ["light"]},
+	{"text": "Not too light a roast.", "avoids": ["light"]},
+	{"text": "I like beans that dry in the whole fruit.", "likes": ["natural"]},
+	{"text": "Washed beans are my favourite.", "likes": ["washed"]},
+	{"text": "I want beans from one country, not a mix.", "avoids": ["blend"]},
+	{"text": "I like a blend of different beans.", "likes": ["blend"]},
+	{"text": "I would love a bean from Africa.", "likes": ["Ethiopia"]},
+	{"text": "South America, that is where I want to travel.", "likes": ["Brazil"]},
+	{"text": "Today I want a treat: the top grade.", "likes": ["top grade"]},
+	{"text": "No warm spice for me, please.", "avoids": ["nutmeg"]},
+	{"text": "No nuts for me, please.", "avoids": ["hazelnut"]},
+	{"text": "Not beans that dry in the whole fruit, please.", "avoids": ["natural"]}
+]

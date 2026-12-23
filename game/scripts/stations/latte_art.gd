@@ -61,28 +61,6 @@ const NEXT: Dictionary[StringName, String] = {
 	&"no_cut": "Almost! Pull back behind the white, then push forward fast to cut.",
 	&"short_cut": "The cut stopped too early. Push forward again, fast, from the back to the front edge.",
 }
-## What went wrong and what to change in a new pour, for each PourPattern.fault() after a cut.
-const CAUSES: Dictionary[StringName, Array] = {
-	&"thin": ["There is little white.", "pour for longer before the cut"],
-	&"off_centre": ["The art is far from the middle.", "begin at the ring"],
-	&"one_layer": ["There is only one spot.", "lift your finger between the spots"],
-	&"few_spots": ["The two spots flowed together.", "pour three spots"],
-	&"short_spots": ["Some spots are too small.", "hold each spot a little longer"],
-	&"no_wiggle": ["There are no leaves.", "wiggle from side to side"],
-	&"few_leaves": ["There are too few leaves.", "wiggle faster, and for longer"],
-	&"slow_wiggle": ["The wiggle was too slow.", "wiggle faster from side to side"],
-	&"short_cut": ["The cut stopped too early.", "cut to the front edge"],
-	&"slow_cut": ["The slow cut left white behind it.", "push forward faster"],
-	&"no_pull_back": ["The cut began inside the white.", "pull back behind it first"],
-	&"wrong_way": ["The art grew to the front.", "move only back before you cut"],
-	&"crooked": ["The art leans to one side.", "stay on the middle line"],
-	&"too_much": ["The white fills the cup.", "cut earlier"],
-	&"no_lines": ["The layers flowed together.", "move back a little more"],
-	&"wiggled": ["There are leaves, not spots.", "hold still on each spot"],
-	&"drop": ["White fell in the dent.", "push forward right after you pull back"],
-	&"layers": ["There are lines in the white.", "hold the jug still on one place"],
-	&"scribble": ["The pen mixed the art.", "use only a few strokes of the pen"],
-}
 
 const RESTART := "%s Start a new pour, it is free: %s."
 const WRONG := "That looks like a %s. For a %s, pour again: %s."
@@ -97,13 +75,10 @@ const BAR := Vector2(28, 300)
 ## The round body of the jug in its picture.
 const JUG_RADIUS := 80.0
 const STREAM_EDGE := Color(0.72, 0.53, 0.36)
-## The baked pictures (tools/paint/under_latte_art.gdshader) and their places, for a right hand: the jug
+## The baked pictures (tools/paint/under_latte_art.gdshader) for a right hand. Their places are: the jug
 ## around the middle of its body, the pen from its tip, the hand from the tip of its finger, the board
 ## around the middle of the bar.
-const PICTURES: Dictionary[StringName, Rect2] = {
-	&"latte_art_jug": Rect2(-104, -104, 208, 208), &"latte_art_pen": Rect2(-14, -130, 144, 144),
-	&"latte_art_hand": Rect2(-22, -18, 130, 160), &"latte_art_bar": Rect2(-36, -176, 78, 358),
-}
+const PICTURES: Array[StringName] = [&"latte_art_jug", &"latte_art_pen", &"latte_art_hand", &"latte_art_bar"]
 
 var _art := ""
 var _seed := 0
@@ -139,6 +114,7 @@ var _clock := 0.0
 var _button_x: Dictionary[Button, float] = {}
 ## The pictures of PICTURES for the hand that plays. One that is missing is null and draws nothing.
 var pictures: Dictionary[StringName, Texture2D] = {}
+var _picture_places: Dictionary[StringName, Rect2] = {}
 var _bar_box := StyleBoxFlat.new()
 
 @onready var _surface: PourSurface = %Surface
@@ -184,7 +160,9 @@ func _station_begin(params: Dictionary) -> void:
 	_foam = DAIRY_FOAM if milk == null or milk.dairy else PLANT_FOAM
 	for id in PICTURES:
 		var is_shared := id == &"latte_art_bar" or _side > 0.0
-		pictures[id] = Art.picture(id if is_shared else StringName(id + "_left"))
+		var picture := id if is_shared else StringName(id + "_left")
+		pictures[id] = Art.picture(picture)
+		_picture_places[id] = Art.place(picture)
 	_is_guide_on = _art != ""
 	_is_down = false
 	_held.clear()
@@ -284,11 +262,11 @@ func message() -> String:
 	var fault := _seen.fault(_art)
 	if fault == &"next_spot" and _rules.is_full():
 		fault = &"no_cut"
-	if _seen.pattern != "" and CAUSES.has(fault):
-		return WRONG % [_seen.pattern, _art, CAUSES[fault][1]]
+	if _seen.pattern != "" and CupAdvice.ART_CAUSES.has(fault):
+		return WRONG % [_seen.pattern, _art, CupAdvice.ART_CAUSES[fault][1]]
 	if _art == "" and fault != &"little":
 		return "A shape of your own! Serve it, use the pen, or start a new pour: it is free."
-	return NEXT[fault] if NEXT.has(fault) else RESTART % CAUSES[fault]
+	return NEXT[fault] if NEXT.has(fault) else RESTART % CupAdvice.ART_CAUSES[fault]
 
 
 func _pen_message() -> String:
@@ -449,9 +427,7 @@ func mark_swell() -> float:
 func _picture(on: CanvasItem, id: StringName, at: Vector2, grow := 1.0) -> void:
 	if pictures.get(id) == null:
 		return
-	var area := PICTURES[id]
-	if _side < 0.0 and id != &"latte_art_bar":
-		area.position.x = -area.end.x
+	var area := _picture_places[id]
 	on.draw_texture_rect(pictures[id], Rect2(at + area.position * grow, area.size * grow), false)
 
 

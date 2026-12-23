@@ -50,7 +50,7 @@ func _pour(station: BuildStation, liquid: StringName, share := 1.0) -> void:
 	station.feed(_touch(true, _pour_spot(station)))
 	for frame in 1200:
 		station.advance(STEP)
-		if station.level() >= station.mark_level(share):
+		if station.rules.level() >= station.rules.mark_level(share):
 			break
 	station.feed(_touch(false, _pour_spot(station)))
 	for frame in 30:
@@ -111,7 +111,7 @@ func test_quality_is_the_worst_layer(t: TestContext) -> void:
 	var station := _station(t)
 	_pour(station, &"milk")
 	_pour(station, &"espresso")
-	station._layers[1].amount = station._amount(&"espresso") - BuildStation.MARK_WINDOW * 2.0
+	station.rules.layers[1].amount = station.rules.amount_of(&"espresso") - BuildRules.MARK_WINDOW * 2.0
 	_serve(station)
 	t.near(_results[0].quality, 0.5, 0.05, "a perfect layer does not hide a poor one")
 	t.equal(_results[0].values["layers_correct"], 1, "layers_correct")
@@ -144,7 +144,7 @@ func test_tolerance_scale(t: TestContext) -> void:
 		station.tolerance_scale = scale_and_correct[0]
 		for liquid: StringName in [&"milk", &"espresso"]:
 			_pour(station, liquid)
-			station._layers[-1].amount = station._amount(liquid) + BuildStation.MARK_WINDOW * 1.5
+			station.rules.layers[-1].amount = station.rules.amount_of(liquid) + BuildRules.MARK_WINDOW * 1.5
 		_serve(station)
 		var result: StepResult = _results.pop_back()
 		t.equal(result.values["layers_correct"], scale_and_correct[1], "correct layers at scale %s" % scale_and_correct[0])
@@ -200,12 +200,12 @@ func test_done_names_the_mistake(t: TestContext) -> void:
 		station.advance(BuildStation.READ_SECONDS - 0.1)
 		t.check(button.disabled, "and the lock lasts")
 		t.check(not (station.get_node("%Empty") as Button).visible, "the result is fixed")
-		var level := station.level()
+		var level := station.rules.level()
 		_pick(station, &"espresso")
 		station.feed(_touch(true, _pour_spot(station)))
 		station.advance(1.0)
 		station.feed(_touch(false, _pour_spot(station)))
-		t.equal(station.level(), level, "nothing pours after Done")
+		t.equal(station.rules.level(), level, "nothing pours after Done")
 		t.check(not button.disabled, "Continue opens after a moment")
 		button.pressed.emit()
 		t.equal(_results.size(), 1, "Continue finishes")
@@ -213,7 +213,7 @@ func test_done_names_the_mistake(t: TestContext) -> void:
 		station.begin({})
 		t.equal(button.text, "Done", "a new begin starts clean")
 		_pour(station, &"milk")
-		t.check(station.level() > 0.0, "and pours")
+		t.check(station.rules.level() > 0.0, "and pours")
 		station.free()
 
 
@@ -222,7 +222,7 @@ func test_a_small_error_finishes_with_one_press(t: TestContext) -> void:
 		var station := _station(t)
 		_pour(station, &"milk")
 		_pour(station, &"espresso")
-		station._layers[0].amount = station._amount(&"milk") + BuildStation.MARK_WINDOW + (row[0] as float)
+		station.rules.layers[0].amount = station.rules.amount_of(&"milk") + BuildRules.MARK_WINDOW + (row[0] as float)
 		_press(station, "Done")
 		t.equal(not station.is_running(), row[1], "%s over the window" % row[0])
 		station.free()
@@ -252,7 +252,7 @@ func test_a_drop_that_nobody_sees_does_not_count(t: TestContext) -> void:
 					_pour(clean, Content.drink("iced_latte").layers[index])
 			var where := "a drop at place %d, %d frames of rest" % [place, wait]
 			for index in 2:
-				t.check(station._layers[index].tint.is_equal_approx(clean._layers[index].tint), "%s: the colours stay" % where)
+				t.check(station.rules.layers[index].tint.is_equal_approx(clean.rules.layers[index].tint), "%s: the colours stay" % where)
 			_press(station, "Done")
 			t.check(not station.is_running(), "%s: one press finishes" % where)
 			t.near((_results.pop_back() as StepResult).quality if not station.is_running() else 0.0, 1.0, 0.0001, where)
@@ -264,7 +264,7 @@ func test_a_drop_leaves_the_picture(t: TestContext) -> void:
 	var station := _station(t)
 	_pour(station, &"milk")
 	_pour(station, &"espresso")
-	var level := station.level()
+	var level := station.rules.level()
 	var words := station._message.text
 	var paint := station._liquid.material as ShaderMaterial
 	_drip(station, &"water")
@@ -272,7 +272,7 @@ func test_a_drop_leaves_the_picture(t: TestContext) -> void:
 	t.equal(station._message.text, words, "and so do the words")
 	for frame in 30:
 		station.advance(STEP)
-	t.equal(station.level(), level, "the drop is gone")
+	t.equal(station.rules.level(), level, "the drop is gone")
 	t.equal(paint.get_shader_parameter("count"), 2, "from the picture too")
 	station.free()
 
@@ -291,7 +291,7 @@ func test_a_drop_that_can_be_seen_counts(t: TestContext) -> void:
 	_pour(station, &"milk")
 	_pour(station, &"espresso")
 	_pour(station, &"water", 0.06)
-	t.check(station._layers.size() == 3 and station._layers[2].amount < 0.05, "a small third layer")
+	t.check(station.rules.layers.size() == 3 and station.rules.layers[2].amount < 0.05, "a small third layer")
 	_serve(station)
 	t.equal(_results[0].quality, 0.0, "spoils the drink")
 	station.free()
@@ -299,7 +299,24 @@ func test_a_drop_that_can_be_seen_counts(t: TestContext) -> void:
 
 func test_each_drink_has_a_riddle(t: TestContext) -> void:
 	for drink in Content.drinks():
-		t.equal(BuildStation.HINTS.has(drink.id), &"build" in drink.steps, drink.id)
+		t.equal(not drink.riddles.is_empty(), &"build" in drink.steps, drink.id)
+
+
+func test_the_riddle_comes_from_the_drink(t: TestContext) -> void:
+	var drink := Drink.new()
+	drink.name = "Cloud"
+	drink.layers = [&"espresso", &"milk"]
+	drink.riddles = ["The night comes first."]
+	var station := _station(t, {"drink": drink})
+	t.equal(station._hint.text, "Cloud\nThe night comes first.", "the card")
+	drink.riddles = []
+	station.begin({"drink": drink})
+	t.equal(station._hint.text, "Cloud", "a drink without riddles has only its name")
+	for liquid in drink.layers:
+		_pour(station, liquid)
+	_serve(station)
+	t.near(_results[0].quality, 1.0, 0.0001, "and can be built")
+	station.free()
 
 
 func test_drag_a_jug_to_the_glass(t: TestContext) -> void:
@@ -309,25 +326,25 @@ func test_drag_a_jug_to_the_glass(t: TestContext) -> void:
 	station.advance(0.5)
 	station.feed(_drag(jug + Vector2(-20, -30)))
 	station.advance(0.5)
-	t.equal(station.level(), 0.0, "nothing pours over the shelf")
+	t.equal(station.rules.level(), 0.0, "nothing pours over the shelf")
 	station.feed(_drag(_pour_spot(station)))
 	station.advance(0.5)
-	t.check(station.level() > 0.0, "press, drag and hold pours")
-	t.equal(station._layers[0].liquid, &"milk", "from the pressed jug")
+	t.check(station.rules.level() > 0.0, "press, drag and hold pours")
+	t.equal(station.rules.layers[0].liquid, &"milk", "from the pressed jug")
 	station.feed(_drag(jug))
 	station.advance(0.5)
-	var level := station.level()
+	var level := station.rules.level()
 	station.advance(0.5)
-	t.equal(station.level(), level, "a drag back to the shelf stops the pour")
+	t.equal(station.rules.level(), level, "a drag back to the shelf stops the pour")
 	station.feed(_drag(_pour_spot(station)))
 	station.feed(_touch(false, _pour_spot(station)))
 	station.advance(0.5)
-	level = station.level()
+	level = station.rules.level()
 	station.advance(0.5)
-	t.equal(station.level(), level, "a release stops it")
+	t.equal(station.rules.level(), level, "a release stops it")
 	station.feed(_drag(_pour_spot(station)))
 	station.advance(0.5)
-	t.equal(station.level(), level, "a drag without a press does not pour")
+	t.equal(station.rules.level(), level, "a drag without a press does not pour")
 	station.free()
 
 
@@ -335,7 +352,7 @@ func test_a_short_layer_can_be_topped_up(t: TestContext) -> void:
 	var station := _station(t)
 	_pour(station, &"milk", 0.5)
 	_pour(station, &"milk")
-	t.equal(station._layers.size(), 1, "the same jug continues the same layer")
+	t.equal(station.rules.layers.size(), 1, "the same jug continues the same layer")
 	_pour(station, &"espresso", 0.4)
 	_pour(station, &"espresso")
 	_serve(station)
@@ -351,7 +368,7 @@ func test_empty_and_start_again(t: TestContext) -> void:
 	_pour(station, &"milk")
 	t.check(empty.visible, "a used glass can be emptied")
 	_press(station, "Empty")
-	t.equal(station.level(), 0.0, "the glass is empty")
+	t.equal(station.rules.level(), 0.0, "the glass is empty")
 	_pour(station, &"milk")
 	_pour(station, &"espresso")
 	_serve(station)
@@ -367,14 +384,14 @@ func test_every_seed_is_solvable(t: TestContext) -> void:
 			var params := _drink(id)
 			params["seed"] = seed_value
 			station.begin(params)
-			var setup := [station._shelf.duplicate(), station._glass_size, station._hint.text]
+			var setup := [station.rules.shelf.duplicate(), station.rules.glass_size, station._hint.text]
 			setups[str(setup)] = true
 			for liquid in Content.drink(id).layers:
 				_pour(station, liquid)
 			_serve(station)
 			t.near((_results.pop_back() as StepResult).quality, 1.0, 0.0001, "%s, seed %d" % [id, seed_value])
 			station.begin(params)
-			t.equal([station._shelf, station._glass_size, station._hint.text], setup, "%s, seed %d is the same again" % [id, seed_value])
+			t.equal([station.rules.shelf, station.rules.glass_size, station._hint.text], setup, "%s, seed %d is the same again" % [id, seed_value])
 		station.free()
 	t.check(setups.size() > 90, "the seeds give different puzzles (%d)" % setups.size())
 
@@ -384,27 +401,27 @@ func test_second_finger_and_lost_touch(t: TestContext) -> void:
 	station.feed(_touch(true, _pour_spot(station)))
 	station.advance(0.5)
 	station.feed(_touch(false, _pour_spot(station)))
-	t.equal(station.level(), 0.0, "nothing pours without a jug")
+	t.equal(station.rules.level(), 0.0, "nothing pours without a jug")
 	_pick(station, &"milk")
 	station.feed(_touch(true, _pour_spot(station)))
 	station.advance(0.5)
 	var espresso := station._stage.position + station.jug_rect(&"espresso").get_center()
 	station.feed(_touch(true, espresso, 2))
 	station.feed(_touch(false, espresso, 2))
-	t.equal(station._jug, &"milk", "a second finger does not change the jug")
-	var before := station.level()
+	t.equal(station.rules.jug, &"milk", "a second finger does not change the jug")
+	var before := station.rules.level()
 	station.advance(0.2)
-	t.check(station.level() > before, "and does not stop the pour")
+	t.check(station.rules.level() > before, "and does not stop the pour")
 	t.tree.root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	station.advance(0.5)
-	before = station.level()
+	before = station.rules.level()
 	station.advance(5.0)
-	t.equal(station.level(), before, "a focus loss stops the pour")
+	t.equal(station.rules.level(), before, "a focus loss stops the pour")
 	station.feed(_touch(true, _pour_spot(station)))
 	station.feed(_touch(true, espresso))
 	station.advance(5.0)
-	t.equal(station.level(), before, "a new press after a lost release ends the hold")
-	t.equal(station._jug, &"espresso", "and picks the jug")
+	t.equal(station.rules.level(), before, "a new press after a lost release ends the hold")
+	t.equal(station.rules.jug, &"espresso", "and picks the jug")
 	station.free()
 
 
@@ -417,13 +434,13 @@ func test_the_glass_has_limits(t: TestContext) -> void:
 			for frame in 30:
 				station.advance(STEP)
 			station.feed(_touch(false, _pour_spot(station)))
-	t.equal(station._layers.size(), BuildStation.MAX_LAYERS, "no more layers than the shader can show")
+	t.equal(station.rules.layers.size(), BuildRules.MAX_LAYERS, "no more layers than the shader can show")
 	station.feed(_touch(true, _pour_spot(station)))
-	_pick(station, station._layers[-1].liquid)
+	_pick(station, station.rules.layers[-1].liquid)
 	station.feed(_touch(true, _pour_spot(station)))
 	for frame in 1200:
 		station.advance(STEP)
-	t.near(station.level(), 1.0, 0.0001, "a full glass does not overflow")
+	t.near(station.rules.level(), 1.0, 0.0001, "a full glass does not overflow")
 	_serve(station)
 	t.check(_results[0].quality < 0.2, "and it is still a result")
 	station.free()
@@ -462,7 +479,7 @@ func test_assist(t: TestContext) -> void:
 
 func test_touch_sizes(t: TestContext) -> void:
 	var station := _station(t)
-	for liquid: StringName in BuildStation.LIQUIDS:
+	for liquid: StringName in BuildRules.LIQUIDS:
 		var jug := station.jug_rect(liquid)
 		t.check(jug.size.x >= 80.0 and jug.size.y >= 80.0, "%s jug" % liquid)
 		t.check(not jug.intersects(BuildStation.POUR_ZONE), "%s jug is not in the pour zone" % liquid)
@@ -480,8 +497,8 @@ func test_the_picture_shows_the_real_levels(t: TestContext) -> void:
 	_pour(station, &"espresso", 0.5)
 	var paint := station._liquid.material as ShaderMaterial
 	var tops: PackedFloat32Array = paint.get_shader_parameter("tops")
-	t.near(tops[0], station._layers[0].amount, 0.0001, "the top of the milk")
-	t.near(tops[1], station.level(), 0.0001, "the top of the drink")
+	t.near(tops[0], station.rules.layers[0].amount, 0.0001, "the top of the milk")
+	t.near(tops[1], station.rules.level(), 0.0001, "the top of the drink")
 	t.equal(paint.get_shader_parameter("glass"), Vector4(230, 250, 460, 630), "the glass of the rules")
 	t.equal(paint.get_shader_parameter("cube_count"), station._ice.size(), "all the ice")
 	station.free()
@@ -490,7 +507,7 @@ func test_the_picture_shows_the_real_levels(t: TestContext) -> void:
 ## run_tests.gd fails on an engine error, so this only has to draw.
 func test_a_missing_picture_gives_no_error(t: TestContext) -> void:
 	var station := _station(t)
-	for liquid: StringName in BuildStation.LIQUIDS:
+	for liquid: StringName in BuildRules.LIQUIDS:
 		station._jug_pictures[liquid] = null
 	station._front.queue_redraw()
 	await t.tree.process_frame
@@ -501,19 +518,19 @@ func test_a_missing_picture_gives_no_error(t: TestContext) -> void:
 ## The two lines are the limits of a full score, and the drink stands between them.
 func test_the_marks_are_at_the_limits_of_the_score(t: TestContext) -> void:
 	for scale: float in [1.0, 1.5]:
-		for liquid: StringName in BuildStation.LIQUIDS:
+		for liquid: StringName in BuildRules.LIQUIDS:
 			var station := _station(t)
 			station.tolerance_scale = scale
-			station._jug = liquid
-			station._add(station._amount(liquid))
+			station.rules.jug = liquid
+			station.rules.add(station.rules.amount_of(liquid))
 			var band := station.mark_band()
-			var window := BuildStation.MARK_WINDOW * scale
+			var window := BuildRules.MARK_WINDOW * scale
 			for row: Array in [[0.0, band.get_center().y], [window, band.position.y], [-window, band.end.y]]:
-				station._layers[0].amount = station._amount(liquid) + (row[0] as float) * 0.9999
-				t.near(station._glass_y(station.level()), row[1] as float, 0.02, "%s, %.3f from the mark" % [liquid, row[0]])
-				t.check(station._is_on_mark(station._layers[0]), "it is on its mark")
-			station._layers[0].amount = station._amount(liquid) + window + 0.001
-			t.check(not station._is_on_mark(station._layers[0]), "more is not")
+				station.rules.layers[0].amount = station.rules.amount_of(liquid) + (row[0] as float) * 0.9999
+				t.near(station._glass_y(station.rules.level()), row[1] as float, 0.02, "%s, %.3f from the mark" % [liquid, row[0]])
+				t.check(station.rules.is_on_mark(station.rules.layers[0], scale), "it is on its mark")
+			station.rules.layers[0].amount = station.rules.amount_of(liquid) + window + 0.001
+			t.check(not station.rules.is_on_mark(station.rules.layers[0], scale), "more is not")
 			t.equal(Vector2(band.position.x, band.end.x), Vector2(BuildStation.GLASS.position.x, BuildStation.GLASS.end.x), "from wall to wall")
 			station.free()
 
@@ -526,7 +543,7 @@ func test_the_surface_line_is_clear(t: TestContext) -> void:
 			_pour(station, liquid)
 		for frame in 300:
 			station.advance(STEP)
-		var top := station._layers[-1]
+		var top := station.rules.layers[-1]
 		var drink := Art.CREMA if top.liquid == &"espresso" else EMPTY_GLASS.lerp(Color(top.tint, 1.0), top.tint.a)
 		var line: Color = (station._liquid.material as ShaderMaterial).get_shader_parameter("surface")
 		for around: Color in [EMPTY_GLASS, drink]:
@@ -550,8 +567,8 @@ func test_only_milk_makes_coffee_pale(t: TestContext) -> void:
 		_pour(station, liquid)
 		for frame in 600:
 			station.advance(STEP)
-		light.append(station._layers[-1].tint.get_luminance())
-		t.check(station._layers[-1].tint.a > 0.85, "nobody sees the wall through coffee")
+		light.append(station.rules.layers[-1].tint.get_luminance())
+		t.check(station.rules.layers[-1].tint.a > 0.85, "nobody sees the wall through coffee")
 		station.free()
 	t.check(light[0] < 0.3 and light[1] > light[0] * 1.8, "with water %.2f, with milk %.2f" % light)
 

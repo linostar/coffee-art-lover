@@ -29,10 +29,9 @@ const NEEDLE_LENGTH := 57.0
 const DIAL_START := deg_to_rad(-225.0)
 const DIAL_SWEEP := deg_to_rad(270.0)
 ## All places are of the 1280x720 stage: the middle of the floor of the basket, the middle of the
-## dial, and the picture of the front of the basket.
+## dial.
 const BASKET_FLOOR := Vector2(640, 258)
 const DIAL_CENTER := Vector2(640, 408)
-const BASKET := Rect2(490, 98, 300, 180)
 
 
 ## A drawn bean on its way into the basket, or out of it.
@@ -74,7 +73,7 @@ func _ready() -> void:
 	Art.backdrop(self, StringName(BeanArt.pictures + "weigh"))
 	_dial = Art.layer(_stage, _draw_dial)
 	_heap = Art.layer(_stage, _draw_heap, false)
-	Art.picture_rect(_stage, StringName(BeanArt.pictures + "weigh_basket"), BASKET)
+	Art.picture_rect(_stage, StringName(BeanArt.pictures + "weigh_basket"))
 	_numbers = Art.layer(_stage, _draw_numbers, false)
 
 

@@ -1,12 +1,15 @@
 class_name V60Brew
 extends RefCounted
-## The water and the coffee bed in the cone. Pure logic, no nodes.
+## The water and the coffee bed in the cone, and the score of the pour. Pure logic, no nodes.
 ##
 ## Positions are in bed units: the centre is (0, 0) and the edge of the coffee has radius 1.
 ## The bed is a coarse grid. Each cell has a wetness, a hole and a rest of gas that bubbles out
 ## after the bloom. A still stream washes a hole, and water that climbs the filter opens holes at
 ## the wall. A stream somewhere else fills them again. Water that is poured on bubbling coffee
 ## cuts channels at a few weak spots, and these stay.
+##
+## Quality = 0.3 x water + poured share x (0.5 x coverage + 0.2 x level control).
+## The poured share (0 to 1 of the recipe) keeps an early "Done" honest.
 
 const GRID := 32
 ## A little more than 1, so that the picture has no dry seam at the wall.
@@ -39,6 +42,17 @@ const HOLE_HEAL := 0.25 # per second of pouring somewhere else
 const CLIMB_RADIUS := 0.8
 const CLIMB_RATE := 1.0
 
+const WEIGHT_WATER := 0.3
+const WEIGHT_COVERAGE := 0.5
+const WEIGHT_LEVEL := 0.2
+const WATER_WINDOW_G := 15.0
+## Water poured over the line that costs nothing.
+const OVER_WINDOW_G := 12.0
+## The share of lost coffee that costs nothing (a small dry spot is normal), and all.
+const LOST_RANGE := Vector2(0.03, 0.5)
+## From this share of the recipe, the cup is only a little short.
+const SHORT_SHARE := 0.8
+
 ## On the scale: all water that left the kettle.
 var water_g := 0.0
 ## Water above the coffee now.
@@ -47,6 +61,8 @@ var level_g := 0.0
 var over_g := 0.0
 var bloom_g: float
 var kettle_g: float
+## The water of the recipe.
+var recipe_g: float
 ## False when picture() did not change in the last drain(): only water runs down.
 var bed_changes := false
 
@@ -64,9 +80,10 @@ var _bubbling := 0.0
 var _missed: Dictionary[StringName, float] = {} # empty after a pour, until missed() counts again
 
 
-func _init(seed_value := 0, p_bloom_g := 45.0, p_kettle_g := 320.0) -> void:
+func _init(seed_value := 0, p_bloom_g := 45.0, p_kettle_g := 320.0, p_recipe_g := 240.0) -> void:
 	bloom_g = p_bloom_g
 	kettle_g = p_kettle_g
+	recipe_g = p_recipe_g
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var lumps := PackedVector2Array()
@@ -199,6 +216,57 @@ func missed() -> Dictionary[StringName, float]:
 			wall += _by_wall[i]
 	_missed = {&"dry": float(dry) / all, &"hole": float(hole) / all, &"wall": float(wall) / all, &"channel": float(channel) / all}
 	return _missed.duplicate()
+
+
+## The quality of a "Done" now. `tolerance` over 1 is easier.
+func quality(tolerance := 1.0) -> float:
+	var result := 1.0
+	for loss: float in losses(tolerance).values():
+		result -= loss
+	return maxf(result, 0.0)
+
+
+## What each cause costs. The sum is 1 - quality.
+func losses(tolerance := 1.0) -> Dictionary[StringName, float]:
+	var costs := missed()
+	var lost := 0.0
+	for share: float in costs.values():
+		lost += share
+	var uncovered := coverage_loss(lost, water_g, recipe_g, tolerance)
+	for cause in costs:
+		costs[cause] *= uncovered / maxf(lost, 0.001)
+	costs[&"wall"] += _poured_share(water_g, recipe_g) * WEIGHT_LEVEL * (1.0 - StepResult.window_score(over_g, OVER_WINDOW_G, tolerance))
+	var amount := amount_loss(water_g, recipe_g, tolerance)
+	costs[&"too_much"] = amount if water_g > recipe_g else 0.0
+	costs[&"too_little"] = amount if water_g < recipe_g else 0.0
+	return costs
+
+
+## The key of the largest loss, or empty for a good cup: 3 stars are possible and no taste note.
+func fault(tolerance := 1.0) -> StringName:
+	var ratio := water_g / recipe_g / maxf(coverage(), 0.001)
+	if quality(tolerance) >= Taste.THREE_STARS and coverage() >= Taste.WEAK_COVERAGE and ratio <= Taste.WEAK_RATIO and ratio >= Taste.STRONG_RATIO:
+		return &""
+	var costs := losses(tolerance)
+	var largest := &"dry"
+	for cause in costs:
+		if costs[cause] > costs[largest]:
+			largest = cause
+	return largest
+
+
+## What the wrong amount of water costs. Water that is missing also takes its share of the rest.
+static func amount_loss(water: float, recipe: float, tolerance := 1.0) -> float:
+	return WEIGHT_WATER * (1.0 - StepResult.window_score(water - recipe, WATER_WINDOW_G, tolerance)) + (1.0 - _poured_share(water, recipe)) * (WEIGHT_COVERAGE + WEIGHT_LEVEL)
+
+
+## What the coffee without taste costs. `lost` is its share of the bed.
+static func coverage_loss(lost: float, water: float, recipe: float, tolerance := 1.0) -> float:
+	return _poured_share(water, recipe) * WEIGHT_COVERAGE * clampf(inverse_lerp(LOST_RANGE.x * tolerance, LOST_RANGE.y * tolerance, lost), 0.0, 1.0)
+
+
+static func _poured_share(water: float, recipe: float) -> float:
+	return minf(water / recipe, 1.0)
 
 
 func wet_at(spot: Vector2) -> float:

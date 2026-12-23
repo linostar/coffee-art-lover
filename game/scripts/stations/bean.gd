@@ -5,9 +5,7 @@ extends Station
 ## bean teaches something. (Nobody can taste it yet: the coffee is not made.) "Continue" finishes.
 ##
 ## Params besides the common ones:
-## - clues: Array[Dictionary], up to 3, each {text: String, likes: Array[String],
-##   avoids: Array[String]}; likes and avoids are optional. The text is shown as given. The tags
-##   are facts from the cards: a flavour note, a roast, a process, an origin, or TOP_GRADE.
+## - clues: Array[Dictionary], up to 3, in the format of BeanClues. The text is shown as given.
 ## - wanted: StringName, a bean id, the only perfect answer. When no clue has a tag, the order
 ##   also names this bean, because the player could not know it.
 ## - beans: Array[Bean], the shelf, at least one (default: all beans).
@@ -20,21 +18,9 @@ const CARDS_PER_PAGE := 3
 const BOWL_SHARE := 0.62
 const BOWL_LIFT := 62.0
 
-const TOP_GRADE := "top grade"
 const SMELL_SECONDS := 0.9
 ## More lines would push the heading, and then "Continue", off the screen.
 const REACTION_LINES := 4
-## The most for a bean that is not the wanted one.
-const OTHER_BEAN_MAX := 0.75
-
-## What the customer says about a tag. Clue number 1, 2 and 3 use a different line, because the
-## same words three times sound like a machine.
-const NOTE_FOUND: Array[String] = ["Mmm, lovely %s!", "Yes, I can smell the %s!", "%s, wonderful!"]
-const NOTE_MISSED: Array[String] = ["I can't smell any %s.", "I would have liked some %s.", "I had %s in mind."]
-const FACT_FOUND: Array[String] = ["%s, just right!", "%s, my favourite!", "%s, what a treat!"]
-const FACT_MISSED: Array[String] = ["I was hoping for %s.", "I would have liked %s.", "I had %s in mind."]
-const NOT_AVOIDED: Array[String] = ["%s? That is not for me.", "%s? I wanted to avoid that.", "%s? Not my favourite."]
-const AVOIDED: Array[String] = ["No %s, just as I asked.", "No %s. You listened!", "No %s, perfect!"]
 
 var _beans: Array[Bean] = []
 var _clues: Array[Dictionary] = []
@@ -87,8 +73,10 @@ func _station_begin(params: Dictionary) -> void:
 	if _wanted != "" and not _beans.any(func(bean: Bean) -> bool: return bean.id == _wanted):
 		push_error("BeanStation: the wanted bean '%s' is not on the shelf" % _wanted)
 		_wanted = ""
-	_shuffle(params.get("seed", 0) as int)
-	for tag in unknown_tags(_clues, _beans):
+	var rng := RandomNumberGenerator.new()
+	rng.seed = params.get("seed", 0) as int
+	_beans.assign(OrderMaker.shuffled(_beans, rng))
+	for tag in BeanClues.unknown_tags(_clues, _beans):
 		push_error("BeanStation: no bean on the shelf has the tag '%s'" % tag)
 	if assist:
 		_beans = [_best_bean()]
@@ -129,167 +117,40 @@ func _assist_values() -> Dictionary:
 	return {"bean_id": _beans[0].id}
 
 
-## A clue fits when the bean has one of the liked tags, or none is given, and no avoided tag.
-static func fits(clue: Dictionary, bean: Bean) -> bool:
-	return (_likes(clue).is_empty() or _first_match(_likes(clue), bean) != "") and _first_match(_avoids(clue), bean) == ""
-
-
-static func _likes(clue: Dictionary) -> Array:
-	return clue.get("likes", [])
-
-
-static func _avoids(clue: Dictionary) -> Array:
-	return clue.get("avoids", [])
-
-
-## The first of `tags` that the bean has, or "".
-static func _first_match(tags: Array, bean: Bean) -> String:
-	for tag: String in tags:
-		if tag in _facts(bean):
-			return tag
-	return ""
-
-
-static func _facts(bean: Bean) -> Array[String]:
-	var facts: Array[String] = [bean.origin, bean.process, bean.roast]
-	if bean.grade == 3:
-		facts.append(TOP_GRADE)
-	return facts + bean.notes
-
-
-## The tags that no bean on the shelf has: a mistake in the order, because nothing could fit.
-static func unknown_tags(clues: Array[Dictionary], shelf: Array[Bean]) -> Array[String]:
-	var unknown: Array[String] = []
-	for clue in clues:
-		for tag: String in _likes(clue) + _avoids(clue):
-			if not shelf.any(func(bean: Bean) -> bool: return tag in _facts(bean)):
-				unknown.append(tag)
-	return unknown
-
-
-static func _has_tags(clue: Dictionary) -> bool:
-	return not (_likes(clue) + _avoids(clue)).is_empty()
-
-
-## No wish: any bean is 1.0. The wanted bean is 1.0, and another bean gets its share of the
-## clues with tags, but not more than OTHER_BEAN_MAX.
-func _quality(bean: Bean) -> float:
-	if bean.id == _wanted:
-		return 1.0
-	var clues := _clues if _wanted == "" else _clues.filter(_has_tags)
-	if clues.is_empty():
-		return 1.0 if _wanted == "" else 0.0
-	var share := clues.filter(func(clue: Dictionary) -> bool: return fits(clue, bean)).size() / float(clues.size())
-	return share if _wanted == "" else minf(share, OTHER_BEAN_MAX)
-
-
 ## One line for each clue with tags: the clue, so that the player can compare, and the answer.
 ## Long clues have no room, and then the answers stand alone.
 func _reaction(with_clues: bool) -> String:
-	var clues := _clues.filter(_has_tags)
+	var clues := _clues.filter(BeanClues.has_tags)
 	var lines: Array[String] = []
 	for i in clues.size():
-		var answer := _answer(clues[i], i)
+		var answer := BeanClues.answer(clues[i], i, _selected, _beans)
 		lines.append("\"%s\"  %s" % [clues[i]["text"], answer] if with_clues else answer)
 	if _wanted == "" or _selected.id == _wanted:
 		return "\n".join(lines) if not lines.is_empty() else "Mmm, these beans smell just right!"
 	if lines.is_empty():
 		return "These smell nice, but I asked for %s." % _wanted_name()
-	if clues.all(func(clue: Dictionary) -> bool: return fits(clue, _selected)):
+	if clues.all(func(clue: Dictionary) -> bool: return BeanClues.fits(clue, _selected)):
 		lines.append("So close! I was thinking of %s." % _wanted_name())
 	return "\n".join(lines)
 
 
-## The answer to a clue, from the first tag that decides.
-func _answer(clue: Dictionary, index: int) -> String:
-	var tag := _first_match(_avoids(clue), _selected)
-	var templates := NOT_AVOIDED
-	if tag == "":
-		tag = _first_match(_likes(clue), _selected)
-		templates = NOTE_FOUND if _is_note(tag, _beans) else FACT_FOUND
-	if tag == "" and not _likes(clue).is_empty():
-		tag = _likes(clue)[0]
-		templates = NOTE_MISSED if _is_note(tag, _beans) else FACT_MISSED
-	if tag == "":
-		tag = _avoids(clue)[0]
-		templates = AVOIDED
-	var words := _phrase(tag, _beans)
-	if templates == AVOIDED:
-		words = words.trim_prefix("a ")
-	return _sentence(templates[index % templates.size()] % words)
-
-
 func _wanted_name() -> String:
-	return bean_words(_beans[_beans.find_custom(func(bean: Bean) -> bool: return bean.id == _wanted)])
-
-
-## The name of a bean in a sentence.
-static func bean_words(bean: Bean) -> String:
-	if bean.name == bean.origin:
-		return "the beans from %s" % bean.origin
-	return "the %s" % (bean.name.to_lower() if bean.process == "blend" else bean.name)
-
-
-## What a customer with this clue hoped for, when `bean` does not fit it. It names no bean.
-static func hope_words(clue: Dictionary, bean: Bean, shelf: Array[Bean]) -> String:
-	var avoided := _first_match(_avoids(clue), bean)
-	if avoided != "":
-		return "something %s %s" % ["without" if _is_note(avoided, shelf) else "other than", _phrase(avoided, shelf)]
-	var liked: String = _likes(clue)[0]
-	return ("something with %s" if _is_note(liked, shelf) else "%s") % _phrase(liked, shelf)
-
-
-static func _is_note(tag: String, shelf: Array[Bean]) -> bool:
-	return shelf.any(func(bean: Bean) -> bool: return tag in bean.notes)
-
-
-## A tag in the words of the customer.
-static func _phrase(tag: String, shelf: Array[Bean]) -> String:
-	if _is_note(tag, shelf):
-		return tag + " notes"
-	match tag:
-		TOP_GRADE:
-			return "top grade beans"
-		"blend":
-			return "a blend"
-		"Several countries":
-			return "a mix from several countries"
-	for bean in shelf:
-		if tag == bean.roast:
-			return "a %s roast" % tag
-		if tag == bean.origin:
-			return "coffee from " + tag
-	return tag + " beans"
-
-
-func _sentence(words: String) -> String:
-	return words.left(1).to_upper() + words.substr(1)
+	return BeanClues.bean_words(_beans[_beans.find_custom(func(bean: Bean) -> bool: return bean.id == _wanted)])
 
 
 func _best_bean() -> Bean:
 	var best := _beans[0]
 	for bean in _beans:
-		if _quality(bean) > _quality(best) or bean.id == _wanted:
+		if BeanClues.quality(bean, _clues, _wanted) > BeanClues.quality(best, _clues, _wanted) or bean.id == _wanted:
 			best = bean
 	return best
 
 
-func _shuffle(puzzle_seed: int) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = puzzle_seed
-	for i in range(_beans.size() - 1, 0, -1):
-		var other := rng.randi_range(0, i)
-		var bean := _beans[i]
-		_beans[i] = _beans[other]
-		_beans[other] = bean
-
-
 func _order_text(drink: Drink) -> String:
 	var lines := _clues.map(func(clue: Dictionary) -> String: return clue["text"])
-	if not lines.is_empty() and (_wanted == "" or _clues.any(_has_tags)):
+	if not lines.is_empty() and (_wanted == "" or _clues.any(BeanClues.has_tags)):
 		return "\n".join(lines)
-	# "V60" keeps its capital letter.
-	var drink_name := drink.name if drink.name == drink.name.to_upper() else drink.name.to_lower()
+	var drink_name := OrderMaker.drink_words(drink)
 	if _wanted != "":
 		lines.append("One %s, please. I would like %s." % [drink_name, _wanted_name()])
 		return "\n".join(lines)
@@ -351,7 +212,7 @@ func _on_confirm_pressed() -> void:
 		_about.text = "Select a card first, then use the bean."
 		return
 	if _smelling:
-		_finish(_quality(_selected), {"bean_id": _selected.id})
+		_finish(BeanClues.quality(_selected, _clues, _wanted), {"bean_id": _selected.id})
 		return
 	_smelling = true
 	_show_customer()
@@ -368,7 +229,7 @@ func _on_confirm_pressed() -> void:
 
 ## The face: a smile until the smell shows a bean that misses more than half of the wish.
 func is_customer_happy() -> bool:
-	return not _smelling or _smelled < SMELL_SECONDS or _quality(_selected) >= 0.5
+	return not _smelling or _smelled < SMELL_SECONDS or BeanClues.quality(_selected, _clues, _wanted) >= 0.5
 
 
 func _show_customer() -> void:

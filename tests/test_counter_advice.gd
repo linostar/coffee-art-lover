@@ -18,7 +18,7 @@ func _seconds(cup: Cup, grams: float) -> float:
 
 ## The time of the shot up to the mark.
 func _full(cup: Cup) -> float:
-	return Extraction.shot_seconds(cup.result(&"grind").values["setting"], Content.bean(cup.bean_id).grind_espresso, cup.result(&"weigh").values["dose_g"])
+	return Extraction.shot_seconds(Content.drink(cup.drink_id), cup.result(&"grind").values["setting"], Content.bean(cup.bean_id).grind_espresso, cup.result(&"weigh").values["dose_g"])
 
 
 func _weigh(cup: Cup, grams: float) -> void:
@@ -184,9 +184,7 @@ func test_every_espresso(t: TestContext) -> void:
 					if advice.is_empty():
 						continue
 					var action: String = advice["action"]
-					station.seconds = cup.result(&"extract").values["seconds"]
-					station.yield_g = grams
-					station._progress = station.seconds / _full(cup)
+					station.rules.stopped_at(cup.result(&"extract").values["seconds"] as float, grams)
 					var line := station._cause()
 					for pair: Array in [["finer", "coarser"], ["coarser", "finer"]]:
 						t.check(not (pair[0] as String in action and "rind %s" % pair[1] in line), "%s: '%s' against the station: '%s'" % [where, action, line])
@@ -232,11 +230,11 @@ func test_v60_agrees_with_the_station(t: TestContext) -> void:
 					var missed: Dictionary[StringName, float] = {&"dry": 0.0, &"hole": 0.0, &"wall": 0.0, &"channel": 0.0}
 					missed[cause] = lost / 10.0
 					station.brew._missed = missed
-					var fault := station._fault()
+					var fault := station.brew.fault()
 					if fault == &"":
 						continue
 					var cup := _cup("v60")
-					_pour(cup, water, station.brew.coverage(), station.quality())
+					_pour(cup, water, station.brew.coverage(), station.brew.quality())
 					if Taste.score(cup).stars == 3:
 						continue
 					var action: String = CupAdvice.of(cup, "heart").get("action", "")
@@ -256,7 +254,7 @@ func test_every_milk(t: TestContext) -> void:
 					var cup := _cup(drink_id)
 					_stop(cup, grams)
 					var foam := tenth / 10.0
-					_jug(station, cup, temp, foam, &"_bubbles", 0.0)
+					_jug(station, cup, temp, foam, &"bubbles", 0.0)
 					var advice := _check(t, cup, "%s, %d °C, foam %.1f, %.0f g" % [drink_id, temp, foam, grams])
 					if advice.get("step", &"") == &"steam":
 						if temp > 70:
@@ -273,14 +271,14 @@ func _steam_station(t: TestContext, tolerance := 1.0) -> SteamStation:
 	return station
 
 
-## A real jug from the station into the cup. `part` of the foam is `rough`: _bubbles, _torn or _splashed.
+## A real jug from the station into the cup. `part` of the foam is `rough`: bubbles, torn or splashed.
 ## Returns the last line of the station.
 func _jug(station: SteamStation, cup: Cup, celsius: float, foam: float, rough: StringName, part: float) -> String:
 	station.begin({"drink": Content.drink(cup.drink_id), "milk": Content.milk(cup.milk_id)})
-	station.temp_c = celsius
-	station.foam = foam
-	station.set(rough, foam * part)
-	var line := station.verdict(celsius, foam, station.coarse())
+	station.rules.temp_c = celsius
+	station.rules.foam = foam
+	station.rules.set(rough, foam * part)
+	var line := station.verdict(celsius, foam, station.rules.coarse())
 	station.finished.connect(func(result: StepResult) -> void: cup.record(&"steam", result), CONNECT_ONE_SHOT)
 	station._on_done()
 	return line
@@ -409,7 +407,7 @@ func test_milk_agrees_with_the_station(t: TestContext) -> void:
 		for drink_id: String in ["latte", "cappuccino"]:
 			for milk: String in ["whole", "oat"]:
 				for foam_step in 14:
-					for rough: StringName in [&"_bubbles", &"_torn", &"_splashed"]:
+					for rough: StringName in [&"bubbles", &"torn", &"splashed"]:
 						for part: float in [0.0, 0.2, 0.5]:
 							for celsius: float in [50.0, 57.0, 59.0, 62.5, 65.9, 67.0, 75.0]:
 								var cup := _cup(drink_id)
@@ -439,7 +437,7 @@ func test_a_splutter_is_named_on_the_card(t: TestContext) -> void:
 		for celsius: float in [59.0, 62.0, 65.9]:
 			var cup := _cup("latte")
 			cup.milk_id = milk
-			_jug(station, cup, celsius, 0.65, &"_splashed", 0.5)
+			_jug(station, cup, celsius, 0.65, &"splashed", 0.5)
 			var advice := CupAdvice.of(cup, "heart")
 			t.check("Splutter" in advice.get("cause", ""), "%s, %.1f °C: the cause is '%s'" % [milk, celsius, advice.get("cause")])
 			t.check("under the surface" in advice.get("action", "") and "Add" not in advice.get("action", "Add"), "how to avoid it: '%s'" % advice.get("action"))
@@ -448,14 +446,14 @@ func test_a_splutter_is_named_on_the_card(t: TestContext) -> void:
 
 ## The card knows why there is no pattern, in the words of the station.
 func test_art_agrees_with_the_station(t: TestContext) -> void:
-	for fault: StringName in LatteArtStation.CAUSES.keys() + LatteArtStation.NEXT.keys():
+	for fault: StringName in CupAdvice.ART_CAUSES.keys() + LatteArtStation.NEXT.keys():
 		var cup := _cup("latte")
 		cup.record(&"latte_art", StepResult.new(0.3, {"pattern": "", "match": 0.0, "fault": fault}))
 		var advice := CupAdvice.of(cup, "tulip")
 		t.equal(advice.get("step"), &"latte_art", "the step for %s" % fault)
-		if LatteArtStation.CAUSES.has(fault):
-			t.equal(advice.get("cause"), LatteArtStation.CAUSES[fault][0], "%s: the cause" % fault)
-			t.equal((advice.get("action", "") as String).to_lower(), (LatteArtStation.CAUSES[fault][1] as String).to_lower() + ".", "%s: the action" % fault)
+		if CupAdvice.ART_CAUSES.has(fault):
+			t.equal(advice.get("cause"), CupAdvice.ART_CAUSES[fault][0], "%s: the cause" % fault)
+			t.equal((advice.get("action", "") as String).to_lower(), (CupAdvice.ART_CAUSES[fault][1] as String).to_lower() + ".", "%s: the action" % fault)
 		else:
 			t.check("not finished" in advice.get("cause", ""), "%s: %s" % [fault, advice])
 		t.check("your own" in CupAdvice.of(cup, "").get("cause", ""), "%s: nobody asked for a pattern" % fault)
@@ -469,8 +467,8 @@ func test_the_reported_foam_is_not_cut(t: TestContext) -> void:
 	t.tree.root.add_child(station)
 	for foam: float in [0.65, 1.0, 1.3]:
 		station.begin({"drink": Content.drink("cappuccino")})
-		station.temp_c = 62.5
-		station.foam = foam
+		station.rules.temp_c = 62.5
+		station.rules.foam = foam
 		station._on_done()
 		t.near(results[-1].values["foam"] as float, foam, 0.001, "silky foam")
 	t.equal(Taste.score(_with_steam(results[-1])).notes, [&"balanced"] as Array[StringName], "much foam is no taste fault")

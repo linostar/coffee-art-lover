@@ -1,0 +1,73 @@
+{
+	"greetings": [
+		"Good morning!",
+		"Hello!",
+		"It smells so good in here.",
+		"Hi there!",
+		"What a cosy place."
+	],
+	"smells": [
+		"Oh, that smells wonderful.",
+		"Is that for me? Lovely.",
+		"I can't wait to try it."
+	],
+	"sorry": "Oh, you do not have that today? Sorry, my mistake. I will come back soon!",
+	"kind": [
+		[
+			"Thank you! A warm cup is just what I needed.",
+			"Thank you for making it. I like it here.",
+			"It has character. See you tomorrow!"
+		],
+		[
+			"That is a good cup. Thank you!",
+			"Mmm, nice. You made my morning.",
+			"I could get used to this. Thank you!"
+		],
+		[
+			"This is perfect. I will tell all my friends!",
+			"Wow. This is the best cup of my week!",
+			"I want to stay here all day. Wonderful!"
+		]
+	],
+	"order_advice": {
+		"wrong_drink": "It was not the drink on the order.",
+		"wrong_bean": "The bean did not fit the wish. Compare the words with the cards again.",
+		"wrong_milk": "It was the other milk. The order shows again when you choose it.",
+		"wrong_art": "The order was a %s. Its guide helps, and a new pour is free."
+	},
+	"hoped": [
+		"I was hoping for %s, but I like %s too. Thank you!",
+		"I was hoping for %s, but %s is a nice surprise. Thank you!",
+		"I was hoping for %s, but I am glad that I tried %s. Thank you!"
+	],
+	"note_found": [
+		"Mmm, lovely %s!",
+		"Yes, I can smell the %s!",
+		"%s, wonderful!"
+	],
+	"note_missed": [
+		"I can't smell any %s.",
+		"I would have liked some %s.",
+		"I had %s in mind."
+	],
+	"fact_found": [
+		"%s, just right!",
+		"%s, my favourite!",
+		"%s, what a treat!"
+	],
+	"fact_missed": [
+		"I was hoping for %s.",
+		"I would have liked %s.",
+		"I had %s in mind."
+	],
+	"not_avoided": [
+		"%s? That is not for me.",
+		"%s? I wanted to avoid that.",
+		"%s? Not my favourite."
+	],
+	"avoided": [
+		"No %s, just as I asked.",
+		"No %s. You listened!",
+		"No %s, perfect!"
+	]
+}

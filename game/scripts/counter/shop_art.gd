@@ -17,7 +17,7 @@ var _backdrop: Art.Backdrop
 func _ready() -> void:
 	_backdrop = Art.backdrop(self, &"shop")
 	_dust = Art.layer(self, _draw_dust, false)
-	Art.picture_rect(front, &"shop_vase", Rect2(-10, 330, 180, 250))
+	Art.picture_rect(front, &"shop_vase")
 	visibility_changed.connect(_on_visibility_changed)
 	_on_visibility_changed()
 

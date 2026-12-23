@@ -3,7 +3,7 @@ extends RefCounted
 ## Makes the orders of the customers from a seed. The same number and seed give the same order.
 ##
 ## The first EXACT_ORDERS orders name all that they want. Later, most customers describe the bean
-## with clues (BeanStation has the format), and exactly one bean of the shop fits all of them.
+## with clues (BeanClues has the format), and exactly one bean of the shop fits all of them.
 ## The first round has the drinks in list order, which starts with the simple ones. Each later
 ## round has every drink once, in a new order.
 
@@ -15,32 +15,6 @@ const BEAN_CHANCE := 0.5
 const ART_CHANCE := 0.7
 ## One more for each round, easy ones first.
 const ARTS: Array[String] = ["heart", "tulip", "rosetta"]
-
-## The tags are facts of the beans. A clue with a tag that no bean of the shop has is not used,
-## and so is a clue that fits all of them.
-const CLUES: Array[Dictionary] = [
-	{"text": "It should smell like a flower garden.", "likes": ["floral"]},
-	{"text": "I put lemon in everything.", "likes": ["citrus"]},
-	{"text": "At home I mostly drink black tea.", "likes": ["black tea"]},
-	{"text": "I like it sweet, like brown sugar or caramel.", "likes": ["brown sugar", "caramel"]},
-	{"text": "Chocolate makes me happy.", "likes": ["chocolate"]},
-	{"text": "Chocolate, yes, but not too dark a roast.", "likes": ["chocolate"], "avoids": ["medium-dark"]},
-	{"text": "A little warm spice would be nice, like nutmeg.", "likes": ["nutmeg"]},
-	{"text": "I could eat hazelnuts all day.", "likes": ["hazelnut"]},
-	{"text": "No lemon for me today.", "avoids": ["citrus"]},
-	{"text": "I like a light roast.", "likes": ["light"]},
-	{"text": "Not too light a roast.", "avoids": ["light"]},
-	{"text": "I like beans that dry in the whole fruit.", "likes": ["natural"]},
-	{"text": "Washed beans are my favourite.", "likes": ["washed"]},
-	{"text": "I want beans from one country, not a mix.", "avoids": ["blend"]},
-	{"text": "I like a blend of different beans.", "likes": ["blend"]},
-	{"text": "I would love a bean from Africa.", "likes": ["Ethiopia"]},
-	{"text": "South America, that is where I want to travel.", "likes": ["Brazil"]},
-	{"text": "Today I want a treat: the top grade.", "likes": ["top grade"]},
-	{"text": "No warm spice for me, please.", "avoids": ["nutmeg"]},
-	{"text": "No nuts for me, please.", "avoids": ["hazelnut"]},
-	{"text": "Not beans that dry in the whole fruit, please.", "avoids": ["natural"]},
-]
 
 
 ## `drinks`, `beans` and `milks` are what the shop has. Null, with an error, if that is not
@@ -91,7 +65,7 @@ static func _make(number: int, shop_seed: int, drinks: Array[Drink], beans: Arra
 	if rng.randf() < BEAN_CHANCE:
 		var bean: Bean = _pick(rng, beans)
 		order.bean_id = bean.id
-		order.text += " I would like %s." % BeanStation.bean_words(bean)
+		order.text += " I would like %s." % BeanClues.bean_words(bean)
 	return order
 
 
@@ -109,7 +83,7 @@ static func a_drink(drink: Drink) -> String:
 static func _round(drinks: Array[Drink], round_number: int, shop_seed: int) -> Array[Drink]:
 	if round_number == 0:
 		return drinks
-	var mixed := _shuffled(drinks, _rng(shop_seed, -round_number))
+	var mixed := shuffled(drinks, _rng(shop_seed, -round_number))
 	# The last drink of the round before does not come again at once.
 	if mixed.size() > 1 and mixed[0] == _round(drinks, round_number - 1, shop_seed)[-1]:
 		mixed.append(mixed.pop_front())
@@ -120,9 +94,9 @@ static func _round(drinks: Array[Drink], round_number: int, shop_seed: int) -> A
 ## orders the last one alone does too. A clue in `heard` comes only when there is no other choice.
 static func _clues_for(wanted: Bean, beans: Array[Bean], rng: RandomNumberGenerator, heard: Array[Dictionary]) -> Array[Dictionary]:
 	var useful: Array[Dictionary] = []
-	useful.assign(_shuffled(CLUES, rng).filter(func(clue: Dictionary) -> bool:
-		return BeanStation.fits(clue, wanted) and BeanStation.unknown_tags([clue], beans).is_empty() \
-				and not beans.all(func(bean: Bean) -> bool: return BeanStation.fits(clue, bean))))
+	useful.assign(shuffled(Content.clues(), rng).filter(func(clue: Dictionary) -> bool:
+		return BeanClues.fits(clue, wanted) and BeanClues.unknown_tags([clue], beans).is_empty() \
+				and not beans.all(func(bean: Bean) -> bool: return BeanClues.fits(clue, bean))))
 	var open: Array[Dictionary] = useful.filter(func(clue: Dictionary) -> bool: return _fitting([clue], beans) > 1)
 	var lasts: Array = [open, useful] if rng.randf() < PUZZLE_CHANCE else [useful]
 	for avoided: Array[Dictionary] in [heard, [] as Array[Dictionary]]:
@@ -139,7 +113,7 @@ static func _clues_for(wanted: Bean, beans: Array[Bean], rng: RandomNumberGenera
 
 static func _fitting(clues: Array[Dictionary], beans: Array[Bean]) -> int:
 	return beans.filter(func(bean: Bean) -> bool:
-		return clues.all(func(clue: Dictionary) -> bool: return BeanStation.fits(clue, bean))).size()
+		return clues.all(func(clue: Dictionary) -> bool: return BeanClues.fits(clue, bean))).size()
 
 
 static func _rng(shop_seed: int, number: int) -> RandomNumberGenerator:
@@ -153,7 +127,7 @@ static func _pick(rng: RandomNumberGenerator, from: Array) -> Variant:
 
 
 ## Array.shuffle() has no seed of its own.
-static func _shuffled(from: Array, rng: RandomNumberGenerator) -> Array:
+static func shuffled(from: Array, rng: RandomNumberGenerator) -> Array:
 	var mixed := from.duplicate()
 	for i in range(mixed.size() - 1, 0, -1):
 		var k := rng.randi_range(0, i)

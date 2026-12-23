@@ -47,6 +47,7 @@ const GRIND_SECONDS := 0.9
 
 var setting := 1
 
+var _drink := Content.drink("latte")
 var _ideal := 8
 var _is_filter := false
 ## The settings that were tested, in order.
@@ -100,14 +101,14 @@ func dial_center() -> Vector2:
 
 
 func _station_begin(params: Dictionary) -> void:
-	var drink: Drink = params.get("drink")
-	if drink == null:
-		drink = Content.drink("latte")
+	_drink = params.get("drink")
+	if _drink == null:
+		_drink = Content.drink("latte")
 	var bean: Bean = params.get("bean")
 	if bean == null:
 		bean = Content.bean("house")
 	var dialed: int = params.get("dialed", 0)
-	_is_filter = &"v60" in drink.steps
+	_is_filter = &"v60" in _drink.steps
 	_ideal = bean.grind_filter if _is_filter else bean.grind_espresso
 	_tests.clear()
 	_grinding = 0.0
@@ -123,7 +124,7 @@ func _station_begin(params: Dictionary) -> void:
 	_shown = setting
 
 	_bean_name.text = bean.name
-	var goal := "the water drains in about 3:00 min" if _is_filter else "the shot takes 25 to 30 s"
+	var goal := "the water drains in about 3:00 min" if _is_filter else "the shot takes %s" % Extraction.limits_text(_drink)
 	if assist:
 		_instruction.text = "The grinder is ready for this bean."
 	elif dialed > 0:
@@ -221,13 +222,12 @@ func _distance() -> int:
 func _seconds(tested: int) -> float:
 	if _is_filter:
 		return DRAWDOWN_SECONDS * pow(DRAWDOWN_CLICK, _ideal - tested)
-	# 18 g is the dose that Extraction is made for.
-	return Extraction.shot_seconds(tested, _ideal, 18.0)
+	return Extraction.shot_seconds(_drink, tested, _ideal, Extraction.DOSE_G)
 
 
 func _taste(tested: int) -> StringName:
 	if not _is_filter:
-		return Extraction.taste(_seconds(tested))
+		return Extraction.taste(_drink, _seconds(tested))
 	if absi(tested - _ideal) <= Taste.V60_GRIND_TOLERANCE:
 		return &"balanced"
 	return &"sour" if tested > _ideal else &"bitter"
@@ -281,7 +281,7 @@ func _draw_words(on: CanvasItem) -> void:
 	var font := get_theme_default_font()
 	var left := SCALE_RECT.position.x
 	on.draw_string(font, Vector2(left, 138), "Too fast: sour", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Art.INK)
-	on.draw_string(font, Vector2(left, 138), "About 3:00" if _is_filter else "25 to 30 s", HORIZONTAL_ALIGNMENT_CENTER, SCALE_RECT.size.x, 26, Art.INK)
+	on.draw_string(font, Vector2(left, 138), "About 3:00" if _is_filter else Extraction.limits_text(_drink), HORIZONTAL_ALIGNMENT_CENTER, SCALE_RECT.size.x, 26, Art.INK)
 	on.draw_string(font, Vector2(left, 138), "Too slow: bitter", HORIZONTAL_ALIGNMENT_RIGHT, SCALE_RECT.size.x, 26, Art.INK)
 	for i in _tests.size():
 		_draw_centered(on, _marker_tip(i) + Vector2(0, 38), str(_tests[i]), 26, Art.PAPER)
@@ -324,8 +324,13 @@ func _draw_pointer(on: CanvasItem) -> void:
 
 ## The markers of the balanced settings stand in it.
 func good_zone() -> Rect2:
-	var good := _click_width() * (Taste.V60_GRIND_TOLERANCE + 0.5 if _is_filter else 0.6)
-	return Rect2(SCALE_RECT.get_center().x - good, SCALE_RECT.position.y - 5, good * 2.0, SCALE_RECT.size.y + 10)
+	var fast := Taste.V60_GRIND_TOLERANCE + 0.5
+	var slow := fast
+	if not _is_filter:
+		var good := Extraction.good_seconds(_drink)
+		fast = floorf(log(good / _drink.targets["seconds_min"]) / log(Extraction.CLICK)) + 0.6
+		slow = floorf(log(_drink.targets["seconds_max"] / good) / log(Extraction.CLICK)) + 0.6
+	return Rect2(SCALE_RECT.get_center().x - fast * _click_width(), SCALE_RECT.position.y - 5, (fast + slow) * _click_width(), SCALE_RECT.size.y + 10)
 
 
 ## Fast on the left, slow on the right, and the good time in the middle.
@@ -334,7 +339,7 @@ func _draw_time_scale(on: CanvasItem) -> void:
 	var bitter := TASTE_COLORS[&"bitter"]
 	Art.band(on, SCALE_RECT, [sour.lerp(Art.HONEY, 0.15), sour, sour.lerp(bitter, 0.5), bitter.lerp(sour, 0.12), bitter.darkened(0.2)])
 	var zone := good_zone()
-	var middle := zone.get_center().x
+	var middle := SCALE_RECT.get_center().x
 	on.draw_rect(zone.grow_individual(4, 0, 4, 0), Art.PAPER)
 	on.draw_rect(zone, TASTE_COLORS[&"balanced"])
 	on.draw_line(Vector2(middle, zone.position.y), Vector2(middle, zone.end.y), Art.PAPER, 4.0)

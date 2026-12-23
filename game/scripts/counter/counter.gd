@@ -30,30 +30,6 @@ const CUP_IN_RESULT := Rect2(566, 92, 252, 252)
 ## Nothing to improve: the cup takes the place of the advice too.
 const CUP_OF_THREE_STARS := Rect2(562, 116, 336, 336)
 
-const GREETINGS: Array[String] = ["Good morning!", "Hello!", "It smells so good in here.", "Hi there!", "What a cosy place."]
-const SMELLS: Array[String] = ["Oh, that smells wonderful.", "Is that for me? Lovely.", "I can't wait to try it."]
-## Only wrong data can cause it: the shop does not know the drink.
-const SORRY := "Oh, you do not have that today? Sorry, my mistake. I will come back soon!"
-## For 1, 2 and 3 stars.
-const KIND: Array[Array] = [
-	["Thank you! A warm cup is just what I needed.", "Thank you for making it. I like it here.", "It has character. See you tomorrow!"],
-	["That is a good cup. Thank you!", "Mmm, nice. You made my morning.", "I could get used to this. Thank you!"],
-	["This is perfect. I will tell all my friends!", "Wow. This is the best cup of my week!", "I want to stay here all day. Wonderful!"],
-]
-
-## A good cup with a mistake in the order: the reason for the third star, and what to do.
-const ORDER_ADVICE: Dictionary[StringName, String] = {
-	&"wrong_drink": "It was not the drink on the order.",
-	&"wrong_bean": "The bean did not fit the wish. Compare the words with the cards again.",
-	&"wrong_milk": "It was the other milk. The order shows again when you choose it.",
-	&"wrong_art": "The order was a %s. Its guide helps, and a new pour is free.",
-}
-## After clues that the bean does not fit: the hope, and what is in the cup ("this", "this heart").
-const HOPED: Array[String] = [
-	"I was hoping for %s, but I like %s too. Thank you!",
-	"I was hoping for %s, but %s is a nice surprise. Thank you!",
-	"I was hoping for %s, but I am glad that I tried %s. Thank you!",
-]
 ## The most for a cup that is not what the customer ordered.
 const WRONG_ORDER_STARS := 2
 
@@ -148,31 +124,36 @@ static func reaction(wish: Order, cup: Cup, stars: int, number: int) -> String:
 			&"wrong_bean" when not wish.clues.is_empty():
 				hope = _hope(wish, cup)
 			&"wrong_bean":
-				missed.append(BeanStation.bean_words(Content.bean(wish.bean_id)))
+				missed.append(BeanClues.bean_words(Content.bean(wish.bean_id)))
 			&"wrong_milk":
 				missed.append(Content.milk(wish.milk_id).name.to_lower())
 			&"wrong_art":
 				missed.append("a %s" % wish.art)
 	if missed.is_empty() and hope == "":
-		var lines := KIND[clampi(stars, 1, KIND.size()) - 1]
-		return lines[number % lines.size()]
+		var kind := Content.customer_lines().kind
+		return _pick(kind[clampi(stars, 1, kind.size()) - 1], number)
 	var pour := cup.result(&"latte_art")
 	var pattern: String = pour.values["pattern"] if pour != null else ""
 	var this := "this %s" % pattern if wish.art not in ["", pattern] and pattern != "" else "this"
 	if missed.is_empty():
-		return HOPED[number % HOPED.size()] % [hope, this]
+		return _pick(Content.customer_lines().hoped, number) % [hope, this]
 	var asked := missed[0] if missed.size() == 1 else "%s and %s" % [", ".join(missed.slice(0, -1)), missed[-1]]
 	if hope == "":
 		return "I asked for %s, but I like %s too. Thank you!" % [asked, this]
 	return "I asked for %s, and hoped for %s. But I like %s too!" % [asked, hope, this]
 
 
+## The line for this customer.
+static func _pick(lines: Array, number: int) -> String:
+	return lines[number % lines.size()]
+
+
 ## The first clue that the bean in the cup does not fit.
 static func _hope(wish: Order, cup: Cup) -> String:
 	var bean := Content.bean(cup.bean_id)
 	for clue in wish.clues:
-		if not BeanStation.fits(clue, bean):
-			return BeanStation.hope_words(clue, bean, Content.beans())
+		if not BeanClues.fits(clue, bean):
+			return BeanClues.hope_words(clue, bean, Content.beans())
 	return "another bean"
 
 
@@ -197,7 +178,7 @@ func _on_action() -> void:
 		State.ORDER:
 			if not _flow.start(_order, posmod(hash([shop_seed, _number]), STATION_SEEDS)):
 				state = State.RESULT
-				_words.text = SORRY
+				_words.text = Content.customer_lines().sorry
 				_set_action("Next customer", true)
 				return
 			state = State.MAKING
@@ -224,7 +205,7 @@ func _next_customer() -> void:
 	_customer.set_look(_order.look)
 	_customer.mood = Customer.Mood.WAITING
 	_customer.modulate.a = 0.0
-	_words.text = "%s\n%s" % [GREETINGS[_number % GREETINGS.size()], _order.text]
+	_words.text = "%s\n%s" % [_pick(Content.customer_lines().greetings, _number), _order.text]
 	_number += 1
 	if _star_sounds != null:
 		_star_sounds.kill()
@@ -255,7 +236,7 @@ func _on_drink_finished(cup: Cup) -> void:
 	Sound.play(&"cup_down")
 	_shop.show()
 	_front.show()
-	_words.text = SMELLS[_number % SMELLS.size()]
+	_words.text = _pick(Content.customer_lines().smells, _number)
 	_place_picture(CUP_ON_COUNTER)
 	_picture.show_cup(cup)
 	_set_action("Serve", true)
@@ -272,7 +253,7 @@ func _show_result() -> void:
 	if not mistakes.is_empty():
 		stars = mini(stars, WRONG_ORDER_STARS)
 		if words == "":
-			words = ORDER_ADVICE[mistakes[0]].replace("%s", _order.art)
+			words = Content.customer_lines().order_advice[mistakes[0]].replace("%s", _order.art)
 	var is_good := stars > 1 and (taste.notes.is_empty() or &"balanced" in taste.notes)
 	_customer.mood = Customer.Mood.HAPPY if stars == 3 else Customer.Mood.PLEASED if is_good else Customer.Mood.WAITING
 	_drink_name.text = Content.drink(_cup.drink_id).name

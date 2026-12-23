@@ -49,12 +49,13 @@ func test_drink_targets(t: TestContext) -> void:
 		if &"extract" in drink.steps:
 			t.equal(drink.targets["dose_g"], 18.0, "%s dose" % drink.id)
 			t.equal(drink.targets["yield_g"], 36.0, "%s yield" % drink.id)
-			t.equal(drink.targets["seconds_min"], Extraction.SECONDS_MIN, "%s shortest shot" % drink.id)
-			t.equal(drink.targets["seconds_max"], Extraction.SECONDS_MAX, "%s longest shot" % drink.id)
+			t.equal(drink.targets["seconds_min"], 25.0, "%s shortest shot" % drink.id)
+			t.equal(drink.targets["seconds_max"], 30.0, "%s longest shot" % drink.id)
 		if &"steam" in drink.steps:
 			t.equal(drink.targets["temp_min_c"], 60.0, "%s lowest temperature" % drink.id)
 			t.equal(drink.targets["temp_max_c"], 65.0, "%s highest temperature" % drink.id)
 			t.equal(drink.targets["scald_c"], 70.0, "%s scald temperature" % drink.id)
+			t.check(drink.targets.get("foam", 0.0) >= Content.drink("latte").targets["foam"], "%s: a foam line, not under that of a latte" % drink.id)
 	t.equal(Content.drink("v60").targets, {"dose_g": 15.0, "water_g": 240.0}, "v60 targets")
 
 
@@ -63,6 +64,8 @@ func test_layers(t: TestContext) -> void:
 	t.equal(Array(Content.drink("iced_latte").layers), [&"milk", &"espresso"], "iced latte: espresso over the milk")
 	for drink in Content.drinks():
 		t.equal(drink.layers.is_empty(), &"build" not in drink.steps, "%s: layers are for the build step" % drink.id)
+		t.equal(drink.riddles.is_empty(), &"build" not in drink.steps, "%s: riddles are for the build step" % drink.id)
+		t.check("" not in drink.riddles, "%s: each riddle has words" % drink.id)
 
 
 func test_beans(t: TestContext) -> void:
@@ -100,6 +103,35 @@ func test_player_text_and_prices(t: TestContext) -> void:
 		_check_entry(t, milk.id, milk.name, milk.price)
 
 
+func test_clues(t: TestContext) -> void:
+	t.equal(Content.clues().size(), 21, "number of clues")
+	for clue in Content.clues():
+		var text: String = clue.get("text", "")
+		t.check(text != "", "a clue has a text: %s" % clue)
+		t.check(BeanClues.has_tags(clue), "'%s' has a tag" % text)
+		for key: String in clue:
+			t.check(key in ["text", "likes", "avoids"], "'%s': the field %s is known" % [text, key])
+	t.equal(BeanClues.unknown_tags(Content.clues(), Content.beans()), [] as Array[String], "a bean has each tag")
+	Content.clues().clear()
+	t.equal(Content.clues().size(), 21, "a caller cannot empty the list")
+
+
+func test_customer_lines(t: TestContext) -> void:
+	var lines := Content.customer_lines()
+	_check_lines(t, "greetings", lines.greetings, 0)
+	_check_lines(t, "smells", lines.smells, 0)
+	_check_lines(t, "sorry", [lines.sorry], 0)
+	t.equal(lines.kind.size(), 3, "kind words for 1, 2 and 3 stars")
+	for i in lines.kind.size():
+		_check_lines(t, "kind, %d stars" % (i + 1), lines.kind[i], 0)
+	t.equal(lines.order_advice.keys(), [&"wrong_drink", &"wrong_bean", &"wrong_milk", &"wrong_art"] as Array[StringName], "advice for each mistake of Order.check")
+	for mistake in lines.order_advice:
+		_check_lines(t, mistake, [lines.order_advice[mistake]], 1 if mistake == &"wrong_art" else 0)
+	_check_lines(t, "hoped", lines.hoped, 2)
+	for list: String in ["note_found", "note_missed", "fact_found", "fact_missed", "not_avoided", "avoided"]:
+		_check_lines(t, list, lines.get(list) as Array, 1)
+
+
 ## A lookup table hides a duplicate id and an int field hides a fraction, so read the raw files.
 func test_raw_files(t: TestContext) -> void:
 	for file: String in ["drinks", "beans", "milks"]:
@@ -131,3 +163,11 @@ func test_data_loads_once(t: TestContext) -> void:
 func _check_entry(t: TestContext, id: String, name: String, price: int) -> void:
 	t.check(name != "", "%s has a name" % id)
 	t.check(price > 0, "%s has a price" % id)
+
+
+## `gaps` is how many %s each line has.
+func _check_lines(t: TestContext, list: String, lines: Array, gaps: int) -> void:
+	t.check(not lines.is_empty(), "%s has a line" % list)
+	for line: String in lines:
+		t.check(line != "", "%s: no empty line" % list)
+		t.equal([line.count("%s"), line.count("%")], [gaps, gaps], "%s: the gaps in '%s'" % [list, line])

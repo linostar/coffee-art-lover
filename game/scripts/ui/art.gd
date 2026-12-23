@@ -52,8 +52,8 @@ const PLUM := Color("45211f")
 
 ## The pictures have 1.5 pixels for each unit of the 1280x720 stage.
 const PIXELS := 1.5
-## A backdrop covers this, with the stage in its middle.
-const COVER := Vector2(1600, 960)
+## The middle of the stage.
+const MIDDLE := Vector2(640, 360)
 
 ## The setting "Calm motion": nobody breathes, no dust, slow steam. Read it for every motion that is
 ## only decoration. set_calm() changes it.
@@ -61,6 +61,7 @@ static var is_calm := false
 const STEAM := preload("res://shaders/steam.gdshader")
 const CALM_STEAM := 0.3
 
+static var _places: Dictionary[StringName, Rect2] = {}
 ## What later() still has to do: [owner, job].
 static var _jobs: Array[Array] = []
 static var _soft: GradientTexture2D
@@ -77,6 +78,18 @@ static func set_calm(tree: SceneTree, on: bool) -> void:
 static func picture(name: StringName) -> Texture2D:
 	var path := _path(name)
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+## Where a baked picture is, in units of the stage or from the origin of its thing. The BAKE lines of the
+## painter are the source: `tools/paint/paint.sh --places` writes them to pictures.json. An unknown name
+## gives an empty place.
+static func place(name: StringName) -> Rect2:
+	if _places.is_empty():
+		var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/pictures.json"))
+		for key: String in rows:
+			var row: Array = rows[key]
+			_places[StringName(key)] = Rect2(row[0] as float, row[1] as float, row[2] as float, row[3] as float)
+	return _places.get(name, Rect2())
 
 
 ## Does `job` in one of the next frames: one job in each frame, also in a pause, and none in the
@@ -154,7 +167,7 @@ static func _draw_dot(under: CanvasLayer, path: String, shape: StringName) -> vo
 	under.add_child(dot)
 
 
-## Fills `owner` behind all its children. On a screen wider than COVER the picture goes on as in a
+## Fills `owner` behind all its children. On a screen wider than the picture it goes on as in a
 ## mirror. Without the picture, and until it is loaded, it is `plain`.
 static func backdrop(owner: Control, name: StringName, plain := PLASTER) -> Backdrop:
 	var back := Backdrop.new(name, plain)
@@ -168,8 +181,9 @@ static func backdrop(owner: Control, name: StringName, plain := PLASTER) -> Back
 	return back
 
 
-## A baked picture at a place of the stage. Without the picture it is empty.
-static func picture_rect(parent: Control, name: StringName, area: Rect2) -> TextureRect:
+## A baked picture at its place(). Without the picture it is empty.
+static func picture_rect(parent: Control, name: StringName) -> TextureRect:
+	var area := place(name)
 	var rect := TextureRect.new()
 	rect.name = String(name).to_pascal_case()
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -403,12 +417,14 @@ static func _material(shader: Shader) -> ShaderMaterial:
 ## See backdrop(). A large picture is baked in upright strips: name, name_2, name_3 (tools/paint/bake.gd).
 class Backdrop extends Control:
 	var _plain: Color
+	var _area: Rect2
 	var _names: Array[StringName] = []
 	var _strips: Dictionary[int, Texture2D] = {}
 	var _is_wanted := false
 
 	func _init(name_of_picture: StringName, plain: Color) -> void:
 		_plain = plain
+		_area = Art.place(name_of_picture)
 		_names = [name_of_picture]
 		while ResourceLoader.exists(Art._path("%s_%d" % [name_of_picture, _names.size() + 1])):
 			_names.append(StringName("%s_%d" % [name_of_picture, _names.size() + 1]))
@@ -441,11 +457,11 @@ class Backdrop extends Control:
 		if not is_loaded() or _strips.values().has(null):
 			draw_rect(Rect2(Vector2.ZERO, size), _plain)
 			return
-		var at := (size - COVER) / 2.0
+		var at := size / 2.0 + _area.position - MIDDLE
 		var last := _strips.size() - 1
-		var strip := Vector2(COVER.x / _strips.size(), COVER.y)
+		var strip := Vector2(_area.size.x / _strips.size(), _area.size.y)
 		for i in _strips.size():
 			draw_texture_rect(_strips[i], Rect2(at + Vector2(i * strip.x, 0), strip), false)
 			if at.x > 0.0:
-				for x: float in [at.x - COVER.x, at.x + COVER.x]:
+				for x: float in [at.x - _area.size.x, at.x + _area.size.x]:
 					draw_texture_rect(_strips[i], Rect2(Vector2(x + (last - i) * strip.x, at.y), Vector2(-strip.x, strip.y)), false)

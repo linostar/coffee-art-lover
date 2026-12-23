@@ -22,10 +22,7 @@ signal finished(result: StepResult)
 ## ASSIST_QUALITY) or station_sloppy just before `finished`.
 signal feedback(kind: StringName)
 
-## The "Good" result of an Assist press.
-const ASSIST_QUALITY := 0.75
-## A score falls from 1 at the edge of its window to 0 at FALLOFF windows beyond it.
-const FALLOFF := 2.0
+const ASSIST_QUALITY := StepResult.ASSIST_QUALITY
 const ASSIST_CAPTION := "Do this step for me"
 
 ## Set before begin().
@@ -77,12 +74,9 @@ func loops() -> Dictionary[StringName, Vector2]:
 	return {}
 
 
-## 1.0 while `error` is within `window` (times tolerance_scale), then falls linearly to 0.0.
+## StepResult.window_score() with the tolerance of this station.
 func window_score(error: float, window: float) -> float:
-	var scaled := window * tolerance_scale
-	if absf(error) <= scaled:
-		return 1.0
-	return clampf(1.0 - (absf(error) - scaled) / (scaled * FALLOFF), 0.0, 1.0)
+	return StepResult.window_score(error, window, tolerance_scale)
 
 
 ## NOTIFICATION_READY and not _ready(): a subclass that defines _ready() cannot replace this.

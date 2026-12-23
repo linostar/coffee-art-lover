@@ -156,15 +156,15 @@ func test_every_card_fact_is_a_tag(t: TestContext) -> void:
 		if bean.grade == 3:
 			tags.append("top grade")
 		for tag in tags:
-			t.check(BeanStation.fits({"text": "", "likes": [tag]}, bean), "%s has '%s'" % [bean.name, tag])
-			t.check(not BeanStation.fits({"text": "", "avoids": [tag]}, bean), "%s has the avoided '%s'" % [bean.name, tag])
-		t.equal(BeanStation.fits({"text": "", "likes": ["top grade"]}, bean), bean.grade == 3, "%s: top grade" % bean.name)
+			t.check(BeanClues.fits({"text": "", "likes": [tag]}, bean), "%s has '%s'" % [bean.name, tag])
+			t.check(not BeanClues.fits({"text": "", "avoids": [tag]}, bean), "%s has the avoided '%s'" % [bean.name, tag])
+		t.equal(BeanClues.fits({"text": "", "likes": ["top grade"]}, bean), bean.grade == 3, "%s: top grade" % bean.name)
 
 
 func test_unknown_tag_is_an_error(t: TestContext) -> void:
 	var wrong: Array[Dictionary] = [{"text": "Mango!", "likes": ["mango", "citrus"]}, {"text": "Not dark.", "avoids": ["dark"]}]
-	t.equal(BeanStation.unknown_tags(wrong, Content.beans()), ["mango", "dark"] as Array[String], "liked and avoided tags that no bean has")
-	t.equal(BeanStation.unknown_tags(CLUES + NOT_DARK, Content.beans()), [] as Array[String], "good tags")
+	t.equal(BeanClues.unknown_tags(wrong, Content.beans()), ["mango", "dark"] as Array[String], "liked and avoided tags that no bean has")
+	t.equal(BeanClues.unknown_tags(CLUES + NOT_DARK, Content.beans()), [] as Array[String], "good tags")
 	# With the messages off the runner does not count the push_error.
 	Engine.print_error_messages = false
 	var station := await _station(t, {"clues": wrong})
@@ -523,7 +523,8 @@ func test_the_customer_smells_and_does_not_taste(t: TestContext) -> void:
 			t.check("smells the beans" in spoken[-1], "what happens, got '%s'" % spoken[-1])
 			station.advance(5.0)
 			spoken.append(_words(station))
-	for lines: Array[String] in [BeanStation.NOTE_FOUND, BeanStation.NOTE_MISSED, BeanStation.FACT_FOUND, BeanStation.FACT_MISSED, BeanStation.AVOIDED, BeanStation.NOT_AVOIDED]:
+	var said := Content.customer_lines()
+	for lines: Array[String] in [said.note_found, said.note_missed, said.fact_found, said.fact_missed, said.avoided, said.not_avoided]:
 		spoken.append_array(lines)
 	for line in spoken:
 		for word: String in ["sip", "taste", "drink", "thank you", "cup of"]:
@@ -556,7 +557,7 @@ func test_the_look_of_the_customer(t: TestContext) -> void:
 
 
 func test_bean_words(t: TestContext) -> void:
-	var words := Content.beans().map(func(bean: Bean) -> String: return BeanStation.bean_words(bean))
+	var words := Content.beans().map(func(bean: Bean) -> String: return BeanClues.bean_words(bean))
 	t.equal(words, ["the Ethiopia Yirgacheffe", "the beans from Brazil", "the house blend"], "the names in a sentence")
 	var station := await _station(t, {"wanted": &"brazil"})
 	t.check("I would like the beans from Brazil." in _words(station), "got '%s'" % _words(station))

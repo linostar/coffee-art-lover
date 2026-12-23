@@ -7,18 +7,6 @@ extends Station
 ## three pours up to the marks. The side view shows the water that still stands in the cone.
 ## V60Brew has the rules. Nothing happens to a player who waits: only pouring can do harm.
 ## "Done" on a cup with a fault shows the lost coffee and its largest cause; "Continue" ends.
-##
-## Quality = 0.3 x water + poured share x (0.5 x coverage + 0.2 x level control).
-## The poured share (0 to 1 of the recipe) keeps an early "Done" honest.
-
-const WEIGHT_WATER := 0.3
-const WEIGHT_COVERAGE := 0.5
-const WEIGHT_LEVEL := 0.2
-const WATER_WINDOW_G := 15.0
-## Water poured over the line that costs nothing.
-const OVER_WINDOW_G := 12.0
-## The share of lost coffee that costs nothing (a small dry spot is normal), and all.
-const LOST_RANGE := Vector2(0.03, 0.5)
 
 const BED_CENTER := Vector2(380, 370) # on the 1280x720 table
 const BED_RADIUS := 225.0
@@ -29,7 +17,7 @@ const REACH := 1.3
 const STEP := 1.0 / 30.0
 ## A slow frame does not pour more than this, because the player cannot see it.
 const LONGEST_POUR := 0.1
-## The line for the largest loss of quality: what happened, then what to do.
+## The line for each V60Brew.fault(): what happened, then what to do.
 const CAUSES: Dictionary[StringName, Array] = {
 	&"dry": ["Dry coffee gave no taste.", "Spiral over all of it."],
 	&"hole": ["A still stream dug a hole in the coffee.", "Keep it moving."],
@@ -40,8 +28,6 @@ const CAUSES: Dictionary[StringName, Array] = {
 }
 ## Too much water, but Taste gives no `weak`.
 const LIGHTER := "A little too much water: a lighter cup."
-## From this share of the recipe, the cup is only a little short.
-const SHORT_SHARE := 0.8
 const CALM_LEVEL_G := 18.0
 
 const READ_SECONDS := 0.8
@@ -54,8 +40,6 @@ const SERVER := Rect2(765, 372, 190, 190)
 const METER := Rect2(1120, 118, 40, 430)
 ## The cone with the server, for the shader of the side view.
 const SIDE_VIEW := Rect2(690, 86, 340, 484)
-## The kettle from above around the hand (tools/paint/under_kettle.gdshader).
-const KETTLE_PICTURE := Rect2(-70, -84, 190, 190)
 
 ## Grams on the scale at the end of each pour. The first is the bloom, the last the recipe.
 var marks: Array[float] = []
@@ -80,6 +64,7 @@ var _bed_texture: ImageTexture
 var _view: ColorRect
 var _shapes: Control
 var _steam: ColorRect
+## The kettle from above around the hand (tools/paint/under_kettle.gdshader).
 var _kettle_picture: Texture2D
 
 @onready var _table: Control = %Table
@@ -128,7 +113,7 @@ func _station_begin(params: Dictionary) -> void:
 	for i in range(1, pours):
 		marks.append(snappedf(lerpf(bloom, total, float(i) / pours), 5.0))
 	marks.append(total)
-	brew = V60Brew.new(seed_value, bloom, total * 4.0 / 3.0)
+	brew = V60Brew.new(seed_value, bloom, total * 4.0 / 3.0, total)
 	_goal = 0
 	_pouring = false
 	_touched = false
@@ -217,51 +202,11 @@ func finger_at(spot: Vector2, grip := GRIP) -> Vector2:
 	return _table.position + BED_CENTER + spot * BED_RADIUS + grip
 
 
-## The quality of a "Done" now.
-func quality() -> float:
-	var losses := _losses()
-	var result := 1.0
-	for loss: float in losses.values():
-		result -= loss
-	return maxf(result, 0.0)
-
-
-## What each cause costs. The keys are those of CAUSES, and the sum is 1 - quality.
-func _losses() -> Dictionary[StringName, float]:
-	var total: float = marks.back()
-	var poured := minf(brew.water_g / total, 1.0)
-	var losses := brew.missed()
-	var lost := 0.0
-	for share: float in losses.values():
-		lost += share
-	var uncovered := clampf(inverse_lerp(LOST_RANGE.x * tolerance_scale, LOST_RANGE.y * tolerance_scale, lost), 0.0, 1.0)
-	for cause in losses:
-		losses[cause] *= poured * WEIGHT_COVERAGE * uncovered / maxf(lost, 0.001)
-	losses[&"wall"] += poured * WEIGHT_LEVEL * (1.0 - window_score(brew.over_g, OVER_WINDOW_G))
-	var water := WEIGHT_WATER * (1.0 - window_score(brew.water_g - total, WATER_WINDOW_G))
-	losses[&"too_much"] = water if brew.water_g > total else 0.0
-	losses[&"too_little"] = water + (1.0 - poured) * (WEIGHT_COVERAGE + WEIGHT_LEVEL) if brew.water_g < total else 0.0
-	return losses
-
-
-## The key of the largest loss, or empty for a good cup: 3 stars are possible and no taste note.
-func _fault() -> StringName:
-	var ratio := brew.water_g / marks[-1] / maxf(brew.coverage(), 0.001)
-	if quality() >= Taste.THREE_STARS and brew.coverage() >= Taste.WEAK_COVERAGE and ratio <= Taste.WEAK_RATIO and ratio >= Taste.STRONG_RATIO:
-		return &""
-	var losses := _losses()
-	var largest := &"dry"
-	for cause in losses:
-		if losses[cause] > losses[largest]:
-			largest = cause
-	return largest
-
-
 func _on_done() -> void:
 	_pouring = false
-	var fault := _fault()
+	var fault := brew.fault(tolerance_scale)
 	if fault == &"" or _is_served:
-		_finish(quality(), {"water_g": brew.water_g, "coverage": brew.coverage()})
+		_finish(brew.quality(tolerance_scale), {"water_g": brew.water_g, "coverage": brew.coverage()})
 		return
 	_is_served = true
 	_wait = READ_SECONDS
@@ -281,7 +226,7 @@ func _cause_text(fault: StringName) -> String:
 		var ratio := brew.water_g / total / maxf(coverage * _dose_share, 0.001)
 		if coverage >= Taste.WEAK_COVERAGE and ratio <= Taste.WEAK_RATIO:
 			return LIGHTER
-	if fault == &"too_little" and brew.water_g >= SHORT_SHARE * total:
+	if fault == &"too_little" and brew.water_g >= V60Brew.SHORT_SHARE * total:
 		return "A little short of %d g: a smaller cup." % roundi(total)
 	return CAUSES[fault][0]
 
@@ -315,7 +260,7 @@ func _hint_text() -> String:
 	if brew.water_g > total - 8.0:
 		if _pouring:
 			return "%d g. Lift, and press Done." % roundi(total)
-		var fault := _fault()
+		var fault := brew.fault(tolerance_scale)
 		return "%s Press Done." % ("All the water is in." if fault == &"" else _cause_text(fault))
 	if _is_high():
 		return "The water is too high. Lift, and let it drain."
@@ -332,7 +277,7 @@ func _hint_text() -> String:
 		return "Fresh coffee bubbles and rises. Give it a moment."
 	if not _pouring and brew.level_g > CALM_LEVEL_G:
 		return "Let the water go down. There is no hurry."
-	if not _pouring and brew.coverage() < Taste.WEAK_COVERAGE and brew.missed()[&"dry"] > LOST_RANGE.x:
+	if not _pouring and brew.coverage() < Taste.WEAK_COVERAGE and brew.missed()[&"dry"] > V60Brew.LOST_RANGE.x:
 		return "Some coffee is still dry. Pour there, up to %d g." % roundi(goal)
 	return "Pour a spiral up to %d g." % roundi(goal)
 
@@ -457,7 +402,8 @@ func _draw_kettle() -> void:
 		_kettle.draw_circle(spot, 8.0, Color("4a615a"), true, -1.0, true)
 		_kettle.draw_circle(spot, 6.0, Color("eaf3ea"), true, -1.0, true)
 	if _kettle_picture != null:
-		_kettle.draw_texture_rect(_kettle_picture, Rect2(hand + KETTLE_PICTURE.position, KETTLE_PICTURE.size), false, Color(1, 1, 1, 1.0 if _pouring else 0.85))
+		var area := Art.place(&"kettle_top")
+		_kettle.draw_texture_rect(_kettle_picture, Rect2(hand + area.position, area.size), false, Color(1, 1, 1, 1.0 if _pouring else 0.85))
 	else:
 		_kettle.draw_circle(hand, 42.0, Art.TEAL)
 	if not _pouring:

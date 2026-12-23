@@ -48,22 +48,24 @@ func test_unknown_drink_is_never_complete(t: TestContext) -> void:
 
 
 func test_shot_seconds(t: TestContext) -> void:
-	t.near(Extraction.shot_seconds(8, 8, 18.0), 27.5, 0.0001, "ideal")
-	t.near(Extraction.shot_seconds(7, 8, 18.0), 31.625, 0.0001, "one step finer")
-	t.near(Extraction.shot_seconds(9, 8, 18.0), 23.9130, 0.0001, "one step coarser")
-	t.near(Extraction.shot_seconds(8, 8, 9.0), 13.75, 0.0001, "half the dose")
+	var drink := Content.drink("latte")
+	t.near(Extraction.shot_seconds(drink, 8, 8, 18.0), 27.5, 0.0001, "ideal")
+	t.near(Extraction.shot_seconds(drink, 7, 8, 18.0), 31.625, 0.0001, "one step finer")
+	t.near(Extraction.shot_seconds(drink, 9, 8, 18.0), 23.9130, 0.0001, "one step coarser")
+	t.near(Extraction.shot_seconds(drink, 8, 8, 9.0), 13.75, 0.0001, "half the dose")
 
 
 func test_extraction_taste(t: TestContext) -> void:
+	var drink := Content.drink("latte")
 	for bean in Content.beans():
 		var ideal := bean.grind_espresso
-		t.equal(Extraction.taste(Extraction.shot_seconds(ideal, ideal, 18.0)), &"balanced", "%s ideal" % bean.id)
-		t.equal(Extraction.taste(Extraction.shot_seconds(ideal - 1, ideal, 18.0)), &"bitter", "%s finer" % bean.id)
-		t.equal(Extraction.taste(Extraction.shot_seconds(ideal + 1, ideal, 18.0)), &"sour", "%s coarser" % bean.id)
-	t.equal(Extraction.taste(24.99), &"sour", "just under the band")
-	t.equal(Extraction.taste(25.0), &"balanced", "lower edge")
-	t.equal(Extraction.taste(30.0), &"balanced", "upper edge")
-	t.equal(Extraction.taste(30.01), &"bitter", "just over the band")
+		t.equal(Extraction.taste(drink, Extraction.shot_seconds(drink, ideal, ideal, 18.0)), &"balanced", "%s ideal" % bean.id)
+		t.equal(Extraction.taste(drink, Extraction.shot_seconds(drink, ideal - 1, ideal, 18.0)), &"bitter", "%s finer" % bean.id)
+		t.equal(Extraction.taste(drink, Extraction.shot_seconds(drink, ideal + 1, ideal, 18.0)), &"sour", "%s coarser" % bean.id)
+	t.equal(Extraction.taste(drink, 24.99), &"sour", "just under the band")
+	t.equal(Extraction.taste(drink, 25.0), &"balanced", "lower edge")
+	t.equal(Extraction.taste(drink, 30.0), &"balanced", "upper edge")
+	t.equal(Extraction.taste(drink, 30.01), &"bitter", "just over the band")
 
 
 func test_order_matches(t: TestContext) -> void:

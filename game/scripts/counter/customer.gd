@@ -8,14 +8,6 @@ enum Mood { WAITING, DRINKING, PLEASED, HAPPY }
 
 ## One after the other, so that two customers in a row are never the same person.
 const PEOPLE: Array[StringName] = [&"rosa", &"theo", &"mei", &"emil", &"amara"]
-## The pictures of PLEASED and HAPPY have only the face. It lies over the waiting picture here,
-## from the middle of the lower edge. The BAKE lines of the painter have the same places as `crop`.
-const FACES: Dictionary[StringName, Rect2] = {
-	&"rosa": Rect2(-78, -318, 142, 132), &"theo": Rect2(-56, -386, 126, 144), &"mei": Rect2(-38, -318, 114, 112),
-	&"emil": Rect2(-62, -380, 132, 116), &"amara": Rect2(-72, -344, 134, 144),
-}
-## The place of a full picture, also from the middle of the lower edge.
-const BODY := Rect2(-190, -440, 380, 460)
 ## One breath: how much taller, and how fast.
 const BREATH := 0.006
 const BREATH_SPEED := 1.7
@@ -31,7 +23,11 @@ var _look := 0
 var _has_glass := false
 var _clock := 0.0
 var _body: Texture2D
+## The pictures of PLEASED and HAPPY have only the face. It lies over the waiting picture.
 var _face: Texture2D
+## Their places, from the middle of the lower edge.
+var _body_place: Rect2
+var _face_place: Rect2
 
 
 func _init() -> void:
@@ -57,10 +53,14 @@ func style() -> StringName:
 func _load_pictures() -> void:
 	var person := "%s%s" % [pictures, style()]
 	var sip := "_sip_glass" if _has_glass else "_sip"
-	_body = Art.picture(StringName(person + (sip if mood == Mood.DRINKING else "")))
+	var body := StringName(person + (sip if mood == Mood.DRINKING else ""))
+	_body = Art.picture(body)
+	_body_place = Art.place(body)
 	_face = null
 	if mood in [Mood.PLEASED, Mood.HAPPY]:
-		_face = Art.picture(StringName(person + ("_happy" if mood == Mood.HAPPY else "_pleased")))
+		var face := StringName(person + ("_happy" if mood == Mood.HAPPY else "_pleased"))
+		_face = Art.picture(face)
+		_face_place = Art.place(face)
 	queue_redraw()
 
 
@@ -81,6 +81,6 @@ func _draw() -> void:
 		Art.ellipse(self, Vector2(0, -40), Vector2(140, 150), Art.TEAL)
 		Art.ellipse(self, Vector2(0, -260), Vector2(66, 74), Art.PLASTER_SHADE)
 		return
-	draw_texture_rect(_body, BODY, false)
+	draw_texture_rect(_body, _body_place, false)
 	if _face != null:
-		draw_texture_rect(_face, FACES[style()], false)
+		draw_texture_rect(_face, _face_place, false)

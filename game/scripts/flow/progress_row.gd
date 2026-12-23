@@ -5,12 +5,7 @@ extends Control
 ## transition it is a strip of paper with an icon and a word for each step (a check mark = done, a large
 ## one on a painted disc = current). The icons are baked (tools/paint/under_steps.gdshader).
 
-const NAMES: Dictionary[StringName, String] = {
-	&"bean": "Choose the bean", &"weigh": "Weigh the coffee", &"grind": "Grind",
-	&"distribute": "Break the clumps", &"tamp": "Tamp", &"extract": "Pull the shot",
-	&"steam": "Steam the milk", &"latte_art": "Latte art", &"v60": "Pour the water",
-	&"ice": "Add the ice", &"build": "Build the drink",
-}
+const NAMES := Drink.STEP_NAMES
 ## One dash of the strip, and its middle: the height of the small letters of the drink name.
 const DASH := 30.0
 const DASH_Y := 17.0

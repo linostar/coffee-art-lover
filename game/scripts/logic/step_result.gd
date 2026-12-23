@@ -18,10 +18,10 @@ extends RefCounted
 ## | extract    | yield_g        | float  | espresso in the cup, grams                    |
 ## | steam      | temp_c         | float  | final milk temperature, °C                    |
 ## | steam      | foam           | float  | 0 (none) to 1.3, 1.0 is the cappuccino line   |
-## | steam      | fault          | Name   | main cause of the loss (SteamStation.LINES)   |
+## | steam      | fault          | Name   | main cause of the loss (SteamRules.fault())   |
 ## | latte_art  | pattern        | String | id of the pattern, empty = free pour          |
 ## | latte_art  | match          | float  | 0 to 1, how well the pour fits the pattern    |
-## | latte_art  | fault          | Name   | why there is no pattern, see PourPattern      |
+## | latte_art  | fault          | Name   | why there is no pattern (CupAdvice)           |
 ## | v60        | water_g        | float  | total water poured, grams                     |
 ## | v60        | coverage       | float  | 0 to 1, part of the coffee bed that got wet   |
 ## | ice        | fill           | float  | 0 to 1, filled part under the ice line        |
@@ -41,6 +41,11 @@ const VALUE_KEYS: Dictionary[StringName, Dictionary] = {
 	&"build": {"layers_correct": TYPE_INT, "layers_total": TYPE_INT},
 }
 
+## The "Good" result of an Assist press.
+const ASSIST_QUALITY := 0.75
+## A score falls from 1 at the edge of its window to 0 at FALLOFF windows beyond it.
+const FALLOFF := 2.0
+
 ## Always 0..1. NaN becomes 0.
 var quality: float = 0.0:
 	set(value):
@@ -51,3 +56,11 @@ var values: Dictionary = {}
 func _init(p_quality: float = 0.0, p_values: Dictionary = {}) -> void:
 	quality = p_quality
 	values = p_values
+
+
+## 1.0 while `error` is within `window` (times `tolerance`), then falls linearly to 0.0.
+static func window_score(error: float, window: float, tolerance := 1.0) -> float:
+	var scaled := window * tolerance
+	if absf(error) <= scaled:
+		return 1.0
+	return clampf(1.0 - (absf(error) - scaled) / (scaled * FALLOFF), 0.0, 1.0)

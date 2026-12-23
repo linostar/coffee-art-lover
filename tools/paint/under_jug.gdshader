@@ -2,7 +2,7 @@ shader_type canvas_item;
 render_mode unshaded, blend_disabled;
 #include "res://paint.gdshaderinc"
 // The jugs of the `build` station, around the centre of the jug: the foot is at y = 75 and the liquid
-// leaves at BuildStation.LIQUIDS[...]["lip"]. Transparent ground.
+// leaves at BuildStation.LIPS. Transparent ground.
 uniform int kind = 0;
 // BAKE jug_water -110 -100 220 190 fine=0.62 kind=0
 // BAKE jug_milk -110 -100 220 190 fine=0.62 kind=1

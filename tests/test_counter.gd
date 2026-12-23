@@ -267,7 +267,7 @@ func test_after_clues_the_customer_speaks_about_the_clues(t: TestContext) -> voi
 				t.check(line.begins_with("I was hoping for ") and line.ends_with("Thank you!"), line)
 				t.check("asked for" not in line, "nobody asked for it by name: %s" % line)
 				for other in Content.beans():
-					t.check(not BeanStation.bean_words(other) in line and not "Yirgacheffe" in line, "no bean by name: %s" % line)
+					t.check(not BeanClues.bean_words(other) in line and not "Yirgacheffe" in line, "no bean by name: %s" % line)
 	var lines := "\n".join(seen.keys())
 	for words: String in ["something with citrus notes", "coffee from Ethiopia", "a light roast", "something without citrus notes", "something other than a blend"]:
 		t.check("I was hoping for %s, but" % words in lines, "'%s' is in:\n%s" % [words, lines])
@@ -302,7 +302,7 @@ func test_the_longest_result_fits(t: TestContext) -> void:
 		t.check(card.encloses((_counter.get_node("%Reaction") as Control).get_global_rect()), "the words are on the card")
 		t.check(card.encloses((_counter.get_node("%Cup") as Control).get_global_rect()), "and the cup")
 		var advice: Label = _counter.get_node("%Advice")
-		var longest: Array = Counter.ORDER_ADVICE.values() + ["%s\n%s" % [CupAdvice.ASSIST["cause"], CupAdvice.ASSIST["action"]],
+		var longest: Array = Content.customer_lines().order_advice.values() + ["%s\n%s" % [CupAdvice.ASSIST["cause"], CupAdvice.ASSIST["action"]],
 			"One layer was not right.\nPour each one to its mark, in the order of the recipe book."]
 		# These come only with a cup without a taste fault.
 		(_counter.get_node("%Notes") as Label).text = "Taste: balanced"
@@ -402,7 +402,7 @@ func test_a_wrong_order_gets_two_stars_at_most(t: TestContext) -> void:
 		match wrong:
 			"bean":
 				# With the best quality that another bean can get.
-				cup.record(&"bean", StepResult.new(BeanStation.OTHER_BEAN_MAX, {"bean_id": "brazil"}))
+				cup.record(&"bean", StepResult.new(BeanClues.OTHER_BEAN_MAX, {"bean_id": "brazil"}))
 				cup.record(&"grind", StepResult.new(1.0, {"setting": 9}))
 			"milk":
 				cup.milk_id = "whole"

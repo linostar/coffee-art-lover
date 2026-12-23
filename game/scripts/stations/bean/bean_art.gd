@@ -19,8 +19,6 @@ const CELL := 80.0
 ## The cell is this much larger than half the length of its bean.
 const CELL_SHARE := 40.0 / 16.0
 const HEAP := Vector2(300, 225)
-## The bowl, from the middle of its rim.
-const BOWL := Rect2(-84, -24, 168, 116)
 
 ## The first part of the names of the pictures.
 static var pictures := ""
@@ -74,8 +72,10 @@ static func draw_heap(canvas: CanvasItem, area: Rect2, roast: String) -> void:
 ## The bowl without its front, or only the front, which goes over the beans in it. `rim` is the middle
 ## of its rim.
 static func draw_bowl(canvas: CanvasItem, rim: Vector2, is_front: bool, share := 1.0) -> void:
-	var bowl := picture("bean_bowl_front" if is_front else "bean_bowl")
+	var name := &"bean_bowl_front" if is_front else &"bean_bowl"
+	var bowl := picture(name)
 	if bowl != null:
-		canvas.draw_texture_rect(bowl, Rect2(rim + BOWL.position * share, BOWL.size * share), false)
+		var area := Art.place(name)
+		canvas.draw_texture_rect(bowl, Rect2(rim + area.position * share, area.size * share), false)
 	elif is_front:
 		Art.fill(canvas, [rim + Vector2(-64, 0) * share, rim + Vector2(64, 0) * share, rim + Vector2(32, 68) * share, rim + Vector2(-32, 68) * share], Art.PAPER)

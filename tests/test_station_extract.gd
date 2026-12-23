@@ -35,7 +35,7 @@ func _message(station: ExtractStation) -> String:
 ## Frames until the glass holds `yield_g` or the shot stops. Returns the real seconds.
 func _run_to(station: ExtractStation, yield_g: float) -> float:
 	var real := 0.0
-	while station.yield_g < yield_g and station.is_pouring() and real < 60.0:
+	while station.rules.yield_g < yield_g and station.is_pouring() and real < 60.0:
 		station.advance(FRAME)
 		real += FRAME
 	return real
@@ -73,7 +73,7 @@ func test_waiting_before_the_start_costs_nothing(t: TestContext) -> void:
 	var station := _open(t)
 	for i in 600:
 		station.advance(0.1)
-	t.near(station.yield_g, 0.0, 0.0001, "nothing in the glass")
+	t.near(station.rules.yield_g, 0.0, 0.0001, "nothing in the glass")
 	t.check(not _action(station).disabled, "the shot can still start")
 	t.equal(_results.size(), 0, "not finished")
 	station.free()
@@ -88,7 +88,7 @@ func test_a_shot_that_nobody_stops_ends_by_itself(t: TestContext) -> void:
 		t.check(not station.is_pouring(), "grind %d stops" % setting)
 		t.check(real > 5.0 and real < 24.0, "grind %d stops after %.1f real seconds" % [setting, real])
 		t.check("ran over" in _message(station), "the line: %s" % _message(station))
-		t.near(station.yield_g, 54.0, 0.0001, "at the rim, whatever the frame length")
+		t.near(station.rules.yield_g, 54.0, 0.0001, "at the rim, whatever the frame length")
 		for i in 60:
 			station.advance(FRAME)
 		_action(station).pressed.emit()
@@ -105,15 +105,15 @@ func test_grind_and_dose_set_the_flow(t: TestContext) -> void:
 		station.begin(_cup(setting))
 		_action(station).pressed.emit()
 		var real := _run_to(station, 36.0)
-		var full := Extraction.shot_seconds(setting, 8, 18.0)
-		t.near(station.seconds, full, full * 0.02, "grind %d: simulated seconds at the full yield" % setting)
+		var full := Extraction.shot_seconds(Content.drink("latte"), setting, 8, 18.0)
+		t.near(station.rules.seconds, full, full * 0.02, "grind %d: simulated seconds at the full yield" % setting)
 		t.check(real > 3.9 and real < 16.1, "grind %d: %.1f real seconds to the mark" % [setting, real])
 		t.check(real <= last + 0.001, "grind %d is not slower than a finer one" % setting)
 		last = real
 	station.begin(_cup(8, 14.0))
 	_action(station).pressed.emit()
 	_run_to(station, 36.0)
-	t.near(station.seconds, 21.4, 0.4, "a small dose runs faster")
+	t.near(station.rules.seconds, 21.4, 0.4, "a small dose runs faster")
 	station.free()
 
 
@@ -139,21 +139,21 @@ func test_a_good_stream_is_golden_at_the_mark(t: TestContext) -> void:
 	var station := _open(t)
 	_action(station).pressed.emit()
 	_run_to(station, 1.0)
-	t.check(station.stream_tone() < 0.5, "dark first drops")
+	t.check(station.rules.stream_tone() < 0.5, "dark first drops")
 	for yield_g: float in [18.0, 33.0, 36.0, 39.0]:
 		_run_to(station, yield_g)
-		t.check(station.stream_tone() > 0.5 and station.stream_tone() < 1.5, "golden at %d g: %.2f" % [yield_g, station.stream_tone()])
+		t.check(station.rules.stream_tone() > 0.5 and station.rules.stream_tone() < 1.5, "golden at %d g: %.2f" % [yield_g, station.rules.stream_tone()])
 	_run_to(station, 45.0)
-	t.check(station.stream_tone() > 1.5, "blond when it is too late")
+	t.check(station.rules.stream_tone() > 1.5, "blond when it is too late")
 	station.free()
 
 
 ## Words, shape and colour have one source: the flow.
 func test_words_agree_with_the_stream(t: TestContext) -> void:
 	var station := _open(t)
-	var flows: Dictionary[int, ExtractStation.Flow] = {
-		3: ExtractStation.Flow.DRIP, 6: ExtractStation.Flow.DRIP, 7: ExtractStation.Flow.SLOW, 8: ExtractStation.Flow.EVEN,
-		9: ExtractStation.Flow.FAST, 10: ExtractStation.Flow.GUSH, 14: ExtractStation.Flow.GUSH,
+	var flows: Dictionary[int, ShotRules.Flow] = {
+		3: ShotRules.Flow.DRIP, 6: ShotRules.Flow.DRIP, 7: ShotRules.Flow.SLOW, 8: ShotRules.Flow.EVEN,
+		9: ShotRules.Flow.FAST, 10: ShotRules.Flow.GUSH, 14: ShotRules.Flow.GUSH,
 	}
 	var words: Dictionary[int, String] = {
 		3: "only drips", 6: "only drips", 7: "A little slow", 8: "even", 9: "A little fast", 10: "gushes", 14: "gushes",
@@ -162,7 +162,7 @@ func test_words_agree_with_the_stream(t: TestContext) -> void:
 		station.begin(_cup(setting))
 		_action(station).pressed.emit()
 		_run_to(station, 18.0)
-		t.equal(station.flow, flows[setting], "the flow at grind %d" % setting)
+		t.equal(station.rules.flow, flows[setting], "the flow at grind %d" % setting)
 		t.check(words[setting] in _message(station), "grind %d: '%s' in: %s" % [setting, words[setting], _message(station)])
 	for yield_g: float in [18.0, 36.0]:
 		var last := -1.0
@@ -170,8 +170,8 @@ func test_words_agree_with_the_stream(t: TestContext) -> void:
 			station.begin(_cup(setting))
 			_action(station).pressed.emit()
 			_run_to(station, yield_g)
-			t.check(station.stream_tone() > last + 0.15, "grind %d is visibly paler than a finer one at %d g" % [setting, yield_g])
-			last = station.stream_tone()
+			t.check(station.rules.stream_tone() > last + 0.15, "grind %d is visibly paler than a finer one at %d g" % [setting, yield_g])
+			last = station.rules.stream_tone()
 	station.free()
 
 
@@ -253,10 +253,10 @@ func test_the_shown_time_agrees_with_the_judgement(t: TestContext) -> void:
 	var seen := {}
 	for tenth in range(155, 215):
 		var result := _play(station, _cup(8, tenth / 10.0), 36.0)
-		var taste := Extraction.taste(result.values["seconds"])
+		var taste := Extraction.taste(Content.drink("latte"), result.values["seconds"])
 		seen[taste] = true
 		var shown := (station.get_node("%Time") as Label).text
-		if Extraction.taste(shown.to_float()) != taste:
+		if Extraction.taste(Content.drink("latte"), shown.to_float()) != taste:
 			t.check(false, "%.2f s is %s but shows as %s" % [result.values["seconds"], taste, shown])
 		if not shown in _message(station):
 			t.check(false, "%s is not in: %s" % [shown, _message(station)])
@@ -300,10 +300,10 @@ func test_the_weight_is_hidden_until_the_stop(t: TestContext) -> void:
 	_action(station).pressed.emit()
 	for i in 12:
 		station.advance(FRAME)
-	t.check(weight.text != "-- g" and weight.text.to_float() > 0.0 and weight.text.to_float() < station.yield_g, "the scale settles: %s" % weight.text)
+	t.check(weight.text != "-- g" and weight.text.to_float() > 0.0 and weight.text.to_float() < station.rules.yield_g, "the scale settles: %s" % weight.text)
 	for i in 42:
 		station.advance(FRAME)
-	t.equal(weight.text, "%.1f g" % station.yield_g, "exact when Continue is ready")
+	t.equal(weight.text, "%.1f g" % station.rules.yield_g, "exact when Continue is ready")
 	station.free()
 
 
@@ -363,7 +363,7 @@ func _stars(setting: int, dose_g: float, yield_g: float, seconds: float) -> int:
 ## The same, for a player who stops at a weight or at a time (the other one is INF). 15 % of the
 ## time goes by before the first drops.
 func _stars_at(setting: int, dose_g: float, stop_g: float, stop_seconds := INF) -> int:
-	var full := Extraction.shot_seconds(setting, 8, dose_g)
+	var full := Extraction.shot_seconds(Content.drink("latte"), setting, 8, dose_g)
 	var progress := minf(0.15 + 0.85 * stop_g / 36.0, stop_seconds / full)
 	return _stars(setting, dose_g, 36.0 * (progress - 0.15) / 0.85, full * progress)
 
@@ -429,7 +429,7 @@ func test_a_dose_that_is_a_little_off_warns(t: TestContext) -> void:
 		station.begin(_cup(8, case[0] as float))
 		_action(station).pressed.emit()
 		_run_to(station, 5.0)
-		t.equal(station.flow, ExtractStation.Flow.EVEN, "%.0f g still runs evenly" % case[0])
+		t.equal(station.rules.flow, ShotRules.Flow.EVEN, "%.0f g still runs evenly" % case[0])
 		t.check((case[1] as String) in _message(station) and "Watch the time" in _message(station), "%.0f g: %s" % [case[0], _message(station)])
 	station.begin(_cup(8))
 	_action(station).pressed.emit()
@@ -447,7 +447,7 @@ func test_the_middle_of_the_crema_is_the_level(t: TestContext) -> void:
 			_run_to(station, grams)
 			var crema := station.crema_span()
 			t.check(crema.y - crema.x > 4.0, "the crema is visible: %s" % crema)
-			t.near((crema.x + crema.y) / 2.0, station.level_y(station.yield_g), 0.01, "grind %d at %.0f g" % [setting, grams])
+			t.near((crema.x + crema.y) / 2.0, station.level_y(station.rules.yield_g), 0.01, "grind %d at %.0f g" % [setting, grams])
 	t.check(station.level_y(36.0) < station.level_y(20.0), "a higher level is higher on the screen")
 	station.free()
 
@@ -460,15 +460,15 @@ func test_a_shot_that_can_be_saved_stays_golden(t: TestContext) -> void:
 		station.begin(_cup(setting))
 		_action(station).pressed.emit()
 		_run_to(station, 39.5)
-		t.check(station.stream_tone() < 1.5, "grind %d is golden at 39.5 g: %.2f" % [setting, station.stream_tone()])
+		t.check(station.rules.stream_tone() < 1.5, "grind %d is golden at 39.5 g: %.2f" % [setting, station.rules.stream_tone()])
 		_run_to(station, 40.5)
-		t.check(station.stream_tone() > 1.5, "grind %d is blond at 40.5 g: %.2f" % [setting, station.stream_tone()])
+		t.check(station.rules.stream_tone() > 1.5, "grind %d is blond at 40.5 g: %.2f" % [setting, station.rules.stream_tone()])
 	station.free()
 
 
 func test_an_attentive_player_does_well(t: TestContext) -> void:
 	var station := _open(t)
-	var crema: float = ExtractStation.FLOW_CREMA[ExtractStation.Flow.EVEN]
+	var crema: float = ExtractStation.FLOW_CREMA[ShotRules.Flow.EVEN]
 	for reading: float in [-0.5, -0.25, 0.0, 0.25, 0.5]:
 		for frames: int in [12, 18, 24]:
 			station.begin({})
@@ -480,7 +480,7 @@ func test_an_attentive_player_does_well(t: TestContext) -> void:
 			for i in 60:
 				station.advance(FRAME)
 			_action(station).pressed.emit()
-			var at := "level read %.1f g off, %.1f s late, stopped at %.1f g" % [reading * crema, frames * FRAME, station.yield_g]
+			var at := "level read %.1f g off, %.1f s late, stopped at %.1f g" % [reading * crema, frames * FRAME, station.rules.yield_g]
 			t.check(_results[-1].quality >= (1.0 if absf(reading) < 0.3 else 0.75), "%.2f for %s" % [_results[-1].quality, at])
 	station.free()
 
@@ -493,10 +493,10 @@ func test_score_taste_and_colour_have_the_same_limits(t: TestContext) -> void:
 		var is_full := result.quality == 1.0
 		var seconds: float = result.values["seconds"]
 		var yield_g: float = result.values["yield_g"]
-		if is_full and Extraction.taste(seconds) != &"balanced":
-			t.check(false, "%.1f g has a full score but is %s" % [yield_g, Extraction.taste(seconds)])
-		if yield_g > 36.0 and is_full != (station.stream_tone() < 1.5):
-			t.check(false, "%.1f g: score %.2f, tone %.2f" % [yield_g, result.quality, station.stream_tone()])
+		if is_full and Extraction.taste(Content.drink("latte"), seconds) != &"balanced":
+			t.check(false, "%.1f g has a full score but is %s" % [yield_g, Extraction.taste(Content.drink("latte"), seconds)])
+		if yield_g > 36.0 and is_full != (station.rules.stream_tone() < 1.5):
+			t.check(false, "%.1f g: score %.2f, tone %.2f" % [yield_g, result.quality, station.rules.stream_tone()])
 	t.equal(_results.size(), 65, "all played")
 	station.free()
 
@@ -546,7 +546,7 @@ func test_touches_do_not_break_it(t: TestContext) -> void:
 	t.tree.root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 	t.check(station.is_pouring(), "only the button stops the shot")
 	station.advance(30.0)
-	t.check(station.is_pouring() and station.yield_g < 36.0, "a long pause of the browser does not spill the shot")
+	t.check(station.is_pouring() and station.rules.yield_g < 36.0, "a long pause of the browser does not spill the shot")
 	station.free()
 
 
@@ -554,7 +554,7 @@ func test_a_restart_is_clean_and_repeats(t: TestContext) -> void:
 	var station := _open(t)
 	var first := _play(station, _cup(10), 30.0)
 	station.begin(_cup(10))
-	t.near(station.yield_g, 0.0, 0.0001, "an empty glass")
+	t.near(station.rules.yield_g, 0.0, 0.0001, "an empty glass")
 	t.check("Start" in _action(station).text, "ready to start")
 	var second := _play(station, _cup(10), 30.0)
 	t.equal(second.values, first.values, "the same params give the same shot")
@@ -601,9 +601,9 @@ func test_the_zone_lines_are_at_the_limits_of_the_score(t: TestContext) -> void:
 	var station := _open(t)
 	var lines: PackedFloat32Array = station.zone_lines()
 	t.equal(lines.size(), 2, "dark | golden | blond")
-	station.yield_g = 36.0 + ExtractStation.YIELD_WINDOW_G
-	t.near(station.stream_tone(), 1.5, 0.0001, "the end of the yield window")
-	t.near(station.strip_x(station.stream_tone()), lines[1], 0.001, "golden | blond")
+	station.rules.yield_g = 36.0 + ShotRules.YIELD_WINDOW_G
+	t.near(station.rules.stream_tone(), 1.5, 0.0001, "the end of the yield window")
+	t.near(station.strip_x(station.rules.stream_tone()), lines[1], 0.001, "golden | blond")
 	t.near(station.strip_x(0.5), lines[0], 0.001, "dark | golden")
 	t.near(lines[1], ExtractStation.STRIP.position.x + ExtractStation.STRIP.size.x * 0.75, 0.001, "on the paper card")
 	station.free()
@@ -612,9 +612,9 @@ func test_the_zone_lines_are_at_the_limits_of_the_score(t: TestContext) -> void:
 ## The middle of the crema is at the mark when the yield is the target.
 func test_the_marks_agree_with_the_rules(t: TestContext) -> void:
 	var station := _open(t)
-	station.yield_g = 36.0
-	t.near(station.window_score(station.yield_g - station._target_g, 0.001), 1.0, 0.0001, "the best yield")
+	station.rules.yield_g = 36.0
+	t.near(station.window_score(station.rules.yield_g - station.rules.target_g, 0.001), 1.0, 0.0001, "the best yield")
 	var crema := station.crema_span()
 	t.near(station.mark_y(), (crema.x + crema.y) / 2.0, 0.01, "the mark on the glass")
-	t.near(station.scale_mark_x(), station._scale_x(station.yield_g), 0.01, "the mark on the scale")
+	t.near(station.scale_mark_x(), station._scale_x(station.rules.yield_g), 0.01, "the mark on the scale")
 	station.free()

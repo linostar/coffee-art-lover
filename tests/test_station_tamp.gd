@@ -49,7 +49,7 @@ func _wait(station: Station, seconds: float, frame := FRAME) -> void:
 ## Drags the bubble by the distance it is away from `goal` (degrees), in 10 steps.
 func _level(station: TampStation, goal := Vector2.ZERO, frame := FRAME) -> void:
 	var from := station.level_center() + Vector2(30, 60)
-	var way := (goal - station.tilt) * TampStation.UNITS_PER_DEGREE
+	var way := (goal - station.rules.tilt) * TampStation.UNITS_PER_DEGREE
 	_touch(station, true, from)
 	for i in range(1, 11):
 		_drag(station, from + way * i / 10.0)
@@ -61,7 +61,7 @@ func _level(station: TampStation, goal := Vector2.ZERO, frame := FRAME) -> void:
 func _hold(station: TampStation, until: float, frame := FRAME) -> void:
 	_touch(station, true, station.tamper_center())
 	for i in 2000:
-		if station.pressure >= until:
+		if station.rules.pressure >= until:
 			break
 		station.advance(frame)
 	_touch(station, false, station.tamper_center())
@@ -69,9 +69,9 @@ func _hold(station: TampStation, until: float, frame := FRAME) -> void:
 
 ## Presses to the mark in steps of `step`, and levels the bubble before each one.
 func _in_stages(station: TampStation, step := 0.2) -> void:
-	while station.pressure < 1.0:
+	while station.rules.pressure < 1.0:
 		_level(station)
-		_hold(station, minf(station.pressure + step, 1.0))
+		_hold(station, minf(station.rules.pressure + step, 1.0))
 
 
 func _text(station: TampStation, label: String) -> String:
@@ -86,9 +86,9 @@ func _press_done(station: TampStation) -> StepResult:
 func test_levelling_alone_does_not_change_a_pressed_bed(t: TestContext) -> void:
 	var station := _station(t, 2)
 	_hold(station, 0.6)
-	var bed := station.bed_tilt
+	var bed := station.rules.bed_tilt
 	_level(station)
-	t.equal(station.bed_tilt, bed, "the bed keeps its slope until the next press")
+	t.equal(station.rules.bed_tilt, bed, "the bed keeps its slope until the next press")
 	station.free()
 
 
@@ -96,26 +96,26 @@ func test_pressure_has_an_end(t: TestContext) -> void:
 	var station := _station(t, 3)
 	_touch(station, true, station.tamper_center())
 	_wait(station, 30.0)
-	t.near(station.pressure, TampStation.MAX_PRESSURE, 0.0001, "the bed is solid")
-	t.check(station.tilt.length() <= TampStation.MAX_TILT + 0.001, "the tilt has an end too")
+	t.near(station.rules.pressure, TampRules.MAX_PRESSURE, 0.0001, "the bed is solid")
+	t.check(station.rules.tilt.length() <= TampRules.MAX_TILT + 0.001, "the tilt has an end too")
 	station.free()
 
 
 func test_the_bubble_has_a_slight_inertia(t: TestContext) -> void:
 	var station := _station(t, 5)
-	var start := station.tilt
+	var start := station.rules.tilt
 	var from := station.level_center()
 	_touch(station, true, from)
 	_drag(station, from - start * TampStation.UNITS_PER_DEGREE)
 	station.advance(FRAME)
-	t.check(station.tilt.length() > start.length() * 0.8, "it does not jump")
+	t.check(station.rules.tilt.length() > start.length() * 0.8, "it does not jump")
 	var past := 0.0
 	for i in 60:
 		station.advance(FRAME)
-		past = maxf(past, -station.tilt.dot(start.normalized()))
+		past = maxf(past, -station.rules.tilt.dot(start.normalized()))
 	t.check(past > 0.1 and past < start.length() * 0.25, "it swings a little past the goal: %s" % past)
 	_wait(station, 1.0)
-	t.near(station.tilt.length(), 0.0, 0.05, "and comes to rest")
+	t.near(station.rules.tilt.length(), 0.0, 0.05, "and comes to rest")
 	station.free()
 
 
@@ -126,7 +126,7 @@ func test_a_slow_phone_plays_the_same(t: TestContext) -> void:
 		_level(station, Vector2(2.5, 0.0), frame)
 		_touch(station, true, station.tamper_center())
 		_wait(station, 1.0, frame)
-		ends.append(Vector2(station.pressure, station.bed_tilt.length()))
+		ends.append(Vector2(station.rules.pressure, station.rules.bed_tilt.length()))
 		station.free()
 	t.near(ends[1].x, ends[0].x, 0.02, "pressure at 20 and 120 fps")
 	t.near(ends[1].y, ends[0].y, 0.1, "slope at 20 and 120 fps")
@@ -136,10 +136,10 @@ func test_same_seed_same_puzzle(t: TestContext) -> void:
 	var seen := {}
 	for puzzle in 51:
 		var station := _station(t, puzzle)
-		var start := station.start_tilt
+		var start := station.rules.start_tilt
 		station.begin({"seed": puzzle})
-		t.equal(station.start_tilt, start, "seed %d again" % puzzle)
-		t.check(start.length() >= 4.5 and start.length() <= TampStation.MAX_TILT, "seed %d starts tilted by %s" % [puzzle, start.length()])
+		t.equal(station.rules.start_tilt, start, "seed %d again" % puzzle)
+		t.check(start.length() >= 4.5 and start.length() <= TampRules.MAX_TILT, "seed %d starts tilted by %s" % [puzzle, start.length()])
 		seen[start] = true
 		station.free()
 	t.equal(seen.size(), 51, "every seed is a different start")
@@ -179,7 +179,7 @@ func test_pressing_in_stages_is_perfect_for_every_seed(t: TestContext) -> void:
 			var result := _press_done(station)
 			t.near(result.quality, 1.0, 0.0001, "seed %d, %d clumps" % [puzzle, clumps])
 			t.near(result.values["pressure"], 1.0, 0.03, "seed %d pressure" % puzzle)
-			t.check(result.values["tilt_deg"] < TampStation.LEVEL_WINDOW, "seed %d tilt %s" % [puzzle, result.values["tilt_deg"]])
+			t.check(result.values["tilt_deg"] < TampRules.LEVEL_WINDOW, "seed %d tilt %s" % [puzzle, result.values["tilt_deg"]])
 			t.equal(_results.size(), 1, "seed %d finishes once" % puzzle)
 			station.free()
 
@@ -191,9 +191,9 @@ func test_the_bed_pushes_the_bubble_during_the_press(t: TestContext) -> void:
 		var station := _station(t, puzzle)
 		_level(station)
 		_hold(station, 1.0)
-		t.check(station.tilt.length() > 1.5, "seed %d: the bubble left the ring: %s" % [puzzle, station.tilt.length()])
-		t.check(station.tilt.normalized().dot(station.push.normalized()) > 0.95, "seed %d: to the marked side" % puzzle)
-		sides[signf(station.push.x)] = true
+		t.check(station.rules.tilt.length() > 1.5, "seed %d: the bubble left the ring: %s" % [puzzle, station.rules.tilt.length()])
+		t.check(station.rules.tilt.normalized().dot(station.rules.push.normalized()) > 0.95, "seed %d: to the marked side" % puzzle)
+		sides[signf(station.rules.push.x)] = true
 		t.near(_press_done(station).quality, 0.85, 0.12, "seed %d: one press without a correction is not perfect" % puzzle)
 		station.free()
 	t.equal(sides.size(), 2, "some seeds push left, some right")
@@ -201,7 +201,7 @@ func test_the_bed_pushes_the_bubble_during_the_press(t: TestContext) -> void:
 
 func test_leaning_against_the_push_also_works(t: TestContext) -> void:
 	var station := _station(t, 11)
-	_level(station, -station.push * 0.5)
+	_level(station, -station.rules.push * 0.5)
 	_hold(station, 1.0)
 	t.near(_press_done(station).quality, 1.0, 0.0001, "one press from the other side")
 	station.free()
@@ -230,7 +230,7 @@ func test_clumps_push_harder_and_say_so(t: TestContext) -> void:
 		t.check("push" not in _text(station, "Instruction"), "no word about the push before the first press")
 		_hold(station, 0.9)
 		station.advance(FRAME)
-		drift.append(station.tilt.length())
+		drift.append(station.rules.tilt.length())
 		t.equal("clumps push back" in _text(station, "Instruction"), clumps > 0, "%d clumps: %s" % [clumps, _text(station, "Instruction")])
 		t.check("push" in _text(station, "Instruction"), "the line explains the push")
 		t.check((station.get_node("Instruction") as Label).get_minimum_size().x <= 1200.0, "the line fits")
@@ -246,7 +246,7 @@ func test_clumps_push_harder_and_say_so(t: TestContext) -> void:
 	_level(alone)
 	_hold(alone, 0.9)
 	alone.advance(FRAME)
-	t.near(alone.tilt.length(), drift[0], 0.05, "no cup means no clumps")
+	t.near(alone.rules.tilt.length(), drift[0], 0.05, "no cup means no clumps")
 	alone.free()
 
 
@@ -254,7 +254,7 @@ func test_the_bubble_rests_between_the_presses(t: TestContext) -> void:
 	var station := _station(t, 13, false, 6)
 	_level(station)
 	_wait(station, 5.0)
-	t.near(station.tilt.length(), 0.0, 0.05, "nothing pushes while the hand is off")
+	t.near(station.rules.tilt.length(), 0.0, 0.05, "nothing pushes while the hand is off")
 	station.free()
 
 
@@ -262,11 +262,11 @@ func test_pressing_tilted_makes_the_bed_uneven(t: TestContext) -> void:
 	for puzzle in 51:
 		_results.clear()
 		var station := _station(t, puzzle)
-		_level(station, station.push.normalized() * 5.0)
+		_level(station, station.rules.push.normalized() * 5.0)
 		_hold(station, 1.0)
 		var result := _press_done(station)
 		t.near(result.quality, 0.5, 0.0001, "seed %d: only the pressure counts" % puzzle)
-		t.near(result.values["tilt_deg"], station.bed_tilt.length(), 0.001, "seed %d: the slope of the bed" % puzzle)
+		t.near(result.values["tilt_deg"], station.rules.bed_tilt.length(), 0.001, "seed %d: the slope of the bed" % puzzle)
 		station.free()
 
 
@@ -274,10 +274,10 @@ func test_an_uneven_start_can_be_corrected_in_part(t: TestContext) -> void:
 	var slopes: Array[float] = []
 	for first: float in [0.15, 0.7]:
 		var station := _station(t, 1)
-		_level(station, station.push.normalized() * 6.0)
+		_level(station, station.rules.push.normalized() * 6.0)
 		_hold(station, first)
 		_in_stages(station)
-		slopes.append(station.bed_tilt.length())
+		slopes.append(station.rules.bed_tilt.length())
 		station.free()
 	t.check(slopes[0] < 1.3, "an early correction repairs almost all: %s" % slopes[0])
 	t.check(slopes[1] > 2.5, "a late one leaves a slope: %s" % slopes[1])
@@ -290,16 +290,16 @@ func test_pressure_stays_and_too_much_cannot_be_undone(t: TestContext) -> void:
 	t.check(not done.visible, "no Done before the first press")
 	_hold(station, 0.5)
 	t.check(done.visible and station.is_running(), "a release shows Done and does not finish")
-	var kept := station.pressure
+	var kept := station.rules.pressure
 	_wait(station, 1.0)
-	t.near(station.pressure, kept, 0.0001, "the pressure stays")
+	t.near(station.rules.pressure, kept, 0.0001, "the pressure stays")
 	_in_stages(station)
 	_level(station)
 	_hold(station, 1.3)
-	var too_much := station.pressure
+	var too_much := station.rules.pressure
 	_level(station)
 	_hold(station, 1.0)
-	t.near(station.pressure, too_much, 0.02, "nothing takes it back")
+	t.near(station.rules.pressure, too_much, 0.02, "nothing takes it back")
 	var result := _press_done(station)
 	t.near(result.quality, 0.5, 0.0001, "only the level counts")
 	t.near(result.values["pressure"], too_much, 0.0001, "the result tells the real pressure")
@@ -320,16 +320,16 @@ func test_a_light_press_is_a_poor_press(t: TestContext) -> void:
 
 func test_a_person_can_stop_at_the_mark(t: TestContext) -> void:
 	var station := _station(t, 4)
-	_hold(station, 1.0 - TampStation.PRESSURE_WINDOW)
+	_hold(station, 1.0 - TampRules.PRESSURE_WINDOW)
 	_touch(station, true, station.tamper_center())
 	_wait(station, 0.3)
-	t.check(station.pressure <= 1.0 + TampStation.PRESSURE_WINDOW, "the mark lasts 0.3 s, longer than a reaction: %s" % station.pressure)
+	t.check(station.rules.pressure <= 1.0 + TampRules.PRESSURE_WINDOW, "the mark lasts 0.3 s, longer than a reaction: %s" % station.rules.pressure)
 	station.free()
 
 
 func test_the_words_tell_every_fault(t: TestContext) -> void:
 	var station := _station(t, 14)
-	var side := station.push.normalized()
+	var side := station.rules.push.normalized()
 	station.advance(FRAME)
 	t.check("Tilted" in _text(station, "LevelStatus"), "the start is tilted")
 	t.equal(_text(station, "PressStatus"), "Loose coffee", "not pressed")
@@ -358,23 +358,23 @@ func test_the_words_tell_every_fault(t: TestContext) -> void:
 
 func test_the_place_of_the_press_chooses_the_action(t: TestContext) -> void:
 	var station := _station(t, 6)
-	var start := station.tilt
+	var start := station.rules.tilt
 	_touch(station, true, station.level_center())
 	_wait(station, 1.0)
-	t.near(station.pressure, 0.0, 0.0001, "holding the level does not press")
+	t.near(station.rules.pressure, 0.0, 0.0001, "holding the level does not press")
 	_drag(station, station.tamper_center())
 	_wait(station, 0.5)
-	t.near(station.pressure, 0.0, 0.0001, "not even when the finger slides over the tamper")
+	t.near(station.rules.pressure, 0.0, 0.0001, "not even when the finger slides over the tamper")
 	_touch(station, false, Vector2.ZERO)
 	station.begin({"seed": 6})
-	t.equal(station.tilt, start, "begin resets the bubble")
+	t.equal(station.rules.tilt, start, "begin resets the bubble")
 	_touch(station, true, station.tamper_center())
 	_wait(station, 0.2)
-	var before := station.tilt
+	var before := station.rules.tilt
 	_drag(station, station.level_center())
 	station.advance(FRAME)
-	t.check(station.pressure > 0.1, "a press stays a press")
-	t.check(station.tilt.distance_to(before) < 0.2, "and its drag does not move the bubble")
+	t.check(station.rules.pressure > 0.1, "a press stays a press")
+	t.check(station.rules.tilt.distance_to(before) < 0.2, "and its drag does not move the bubble")
 	station.free()
 
 
@@ -385,10 +385,10 @@ func test_a_rotation_does_not_throw_the_bubble(t: TestContext) -> void:
 	station.size = Vector2(1558, 720)
 	_drag(station, from + Vector2(70, 0))
 	_wait(station, 1.0)
-	t.near(station.tilt.distance_to(station.start_tilt), 0.0, 0.05, "the first move after the turn only finds the finger")
+	t.near(station.rules.tilt.distance_to(station.rules.start_tilt), 0.0, 0.05, "the first move after the turn only finds the finger")
 	_drag(station, from + Vector2(50, 0))
 	_wait(station, 1.0)
-	t.near(station.tilt.distance_to(station.start_tilt), 1.0, 0.05, "then the bubble follows again")
+	t.near(station.rules.tilt.distance_to(station.rules.start_tilt), 1.0, 0.05, "then the bubble follows again")
 	station.free()
 
 
@@ -398,17 +398,17 @@ func test_other_fingers_and_a_cancel(t: TestContext) -> void:
 	_touch(station, true, station.tamper_center())
 	_wait(station, 0.3)
 	_touch(station, true, station.level_center(), 8)
-	_drag(station, station.level_center() - station.push.normalized() * 90.0, 8)
+	_drag(station, station.level_center() - station.rules.push.normalized() * 90.0, 8)
 	_touch(station, false, station.level_center(), 8)
-	var before := station.pressure
+	var before := station.rules.pressure
 	_wait(station, 0.3)
-	t.check(station.pressure > before, "a second finger does not end the hold")
-	t.check(station.tilt.dot(station.push) > 0.0, "and does not move the bubble")
+	t.check(station.rules.pressure > before, "a second finger does not end the hold")
+	t.check(station.rules.tilt.dot(station.rules.push) > 0.0, "and does not move the bubble")
 	t.check(not (station.get_node("Done") as Button).visible, "no button appears while a finger is down")
 	t.tree.root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
-	before = station.pressure
+	before = station.rules.pressure
 	_wait(station, 0.5)
-	t.near(station.pressure, before, 0.0001, "a cancel ends the hold and keeps the pressure")
+	t.near(station.rules.pressure, before, 0.0001, "a cancel ends the hold and keeps the pressure")
 	t.check(station.is_running(), "and does not finish")
 	_in_stages(station)
 	t.near(_press_done(station).quality, 1.0, 0.0001, "the player can go on")
@@ -424,7 +424,7 @@ func test_values_follow_the_contract(t: TestContext) -> void:
 			t.check(not (station.get_node("Instruction") as Label).visible, "and the hint")
 			station.assist_button().pressed.emit()
 			t.near(_results[0].quality, Station.ASSIST_QUALITY, 0.0001, "Assist quality")
-			t.check(_results[0].values["tilt_deg"] <= TampStation.LEVEL_WINDOW, "Assist is level")
+			t.check(_results[0].values["tilt_deg"] <= TampRules.LEVEL_WINDOW, "Assist is level")
 			t.near(_results[0].values["pressure"], 1.0, 0.0001, "Assist is at the mark")
 		else:
 			_hold(station, 0.5)
@@ -441,7 +441,7 @@ func test_tolerance_scale_makes_it_easier(t: TestContext) -> void:
 		_results.clear()
 		var station := _station(t, 10)
 		station.tolerance_scale = scale
-		_level(station, station.push.normalized() * 0.4)
+		_level(station, station.rules.push.normalized() * 0.4)
 		_hold(station, 0.9)
 		var quality := _press_done(station).quality
 		t.check(quality == 1.0 if scale == 2.0 else quality < 0.9, "scale %s gives %s" % [scale, quality])
@@ -478,7 +478,7 @@ func test_a_hold_at_the_place_of_done_never_finishes(t: TestContext) -> void:
 				_wait(station, 0.4)
 				_window(t, kind, false, Vector2(x, 632))
 			t.equal(_results.size(), 0, "%s at %s does not finish" % [kind, x])
-			t.equal(station.pressure > 0.0, x < 980.0, "%s at %s: only the tamper can be pressed" % [kind, x])
+			t.equal(station.rules.pressure > 0.0, x < 980.0, "%s at %s: only the tamper can be pressed" % [kind, x])
 			station.free()
 
 
@@ -504,7 +504,7 @@ func test_lumps_show_only_clumps_on_the_dense_side(t: TestContext) -> void:
 			var lumps := station.lumps()
 			t.equal(lumps.size(), mini(clumps, 5), "seed %d, %d clumps" % [puzzle, clumps])
 			for lump in lumps:
-				t.check(lump.x * station.push.x > 0.0, "seed %d: the lump is on the side of the push" % puzzle)
+				t.check(lump.x * station.rules.push.x > 0.0, "seed %d: the lump is on the side of the push" % puzzle)
 			station.free()
 
 
@@ -560,18 +560,18 @@ func test_the_marks_are_at_the_limits_of_the_score(t: TestContext) -> void:
 	station._rest = 100.0
 	for scale: float in [1.0, 1.5]:
 		station.tolerance_scale = scale
-		var margin := TampStation.PRESSURE_WINDOW * scale
-		station.tilt = Vector2.ZERO
+		var margin := TampRules.PRESSURE_WINDOW * scale
+		station.rules.tilt = Vector2.ZERO
 		for row: Array in [[1.0, 0.0], [1.0 - margin, -0.5], [1.0 + margin, 0.5]]:
-			station.pressure = row[0]
-			t.near(station.window_score(station.pressure - 1.0, TampStation.PRESSURE_WINDOW), 1.0, 0.0001, "%s is a full score" % row[0])
+			station.rules.pressure = row[0]
+			t.near(station.window_score(station.rules.pressure - 1.0, TampRules.PRESSURE_WINDOW), 1.0, 0.0001, "%s is a full score" % row[0])
 			var edge := station.edge_arc()
 			var mark := station.mark_arc()
 			t.equal(edge.size(), mark.size(), "the same curve")
 			for i in edge.size():
 				t.near(edge[i].y - mark[i].y, station.mark_thick() * (row[1] as float), 0.01, "pressure %s: the edge of the tamper on the mark" % row[0])
 				t.near(edge[i].x, mark[i].x, 0.01, "in the same place")
-		station.tilt = Vector2.from_angle(0.7) * TampStation.LEVEL_WINDOW * scale
+		station.rules.tilt = Vector2.from_angle(0.7) * TampRules.LEVEL_WINDOW * scale
 		t.near(station.bubble_at().length() + TampStation.BUBBLE_RADIUS, station.ring_radius(), 0.01, "at the limit the bubble touches the ring from the inside")
 	station.free()
 

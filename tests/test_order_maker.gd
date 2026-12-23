@@ -57,7 +57,7 @@ func test_words_match_the_wish(t: TestContext) -> void:
 			t.check(order.art == "" or &"latte_art" in drink.steps, where + ": art only on latte art")
 			t.check(order.art == "" or order.art in order.text, where + ": names the pattern")
 			if order.clues.is_empty() and order.bean_id != "":
-				t.check(BeanStation.bean_words(Content.bean(order.bean_id)) in order.text, where + ": names the bean")
+				t.check(BeanClues.bean_words(Content.bean(order.bean_id)) in order.text, where + ": names the bean")
 			if not order.clues.is_empty():
 				t.check(not order.text.containsn(Content.bean(order.bean_id).name), where + ": the clues do not name the bean")
 			for clue in order.clues:
@@ -75,18 +75,18 @@ func test_clues_lead_to_one_bean(t: TestContext) -> void:
 			with_clues += 1
 			var where := "seed %d, order %d (%s)" % [shop_seed, number, order.text]
 			t.check(order.clues.size() <= 2, where + ": two clues at most")
-			t.equal(BeanStation.unknown_tags(order.clues, Content.beans()), [] as Array[String], where + ": the shelf has each tag")
+			t.equal(BeanClues.unknown_tags(order.clues, Content.beans()), [] as Array[String], where + ": the shelf has each tag")
 			var fitting: Array[String] = []
 			for bean in Content.beans():
-				if order.clues.all(func(clue: Dictionary) -> bool: return BeanStation.fits(clue, bean)):
+				if order.clues.all(func(clue: Dictionary) -> bool: return BeanClues.fits(clue, bean)):
 					fitting.append(bean.id)
 			t.equal(fitting, [order.bean_id] as Array[String], where + ": only the wanted bean fits")
 	t.check(with_clues > SEEDS * LONG_GAME / 3.0, "clues are common: %d" % with_clues)
 
 
 func test_each_clue_is_true_for_a_bean(t: TestContext) -> void:
-	for clue in OrderMaker.CLUES:
-		var fitting := Content.beans().filter(func(bean: Bean) -> bool: return BeanStation.fits(clue, bean))
+	for clue in Content.clues():
+		var fitting := Content.beans().filter(func(bean: Bean) -> bool: return BeanClues.fits(clue, bean))
 		t.check(not fitting.is_empty(), "'%s' fits a bean" % clue["text"])
 		t.check(fitting.size() < Content.beans().size(), "'%s' does not fit every bean" % clue["text"])
 
@@ -124,11 +124,11 @@ func test_most_clues_need_each_other(t: TestContext) -> void:
 			all += 1
 			var fitting := order.clues.map(func(clue: Dictionary) -> int:
 				heard[clue["text"]] = true
-				return Content.beans().filter(func(bean: Bean) -> bool: return BeanStation.fits(clue, bean)).size())
+				return Content.beans().filter(func(bean: Bean) -> bool: return BeanClues.fits(clue, bean)).size())
 			t.check(fitting[0] > 1, "seed %d, order %d: the first clue alone leaves a choice (%s)" % [shop_seed, number, order.text])
 			easy += int(1 in fitting)
 	t.check(easy < all * 0.4, "one clue decides in %d of %d orders" % [easy, all])
-	for clue in OrderMaker.CLUES:
+	for clue in Content.clues():
 		t.check(heard.has(clue["text"]), "'%s' is used" % clue["text"])
 
 
@@ -143,13 +143,13 @@ func test_the_clues_mean_what_they_say(t: TestContext) -> void:
 		"No nuts": ["yirgacheffe", "brazil"], "Not beans that dry": ["yirgacheffe", "house"],
 	}
 	var used := {}
-	for clue in OrderMaker.CLUES:
+	for clue in Content.clues():
 		var keys := meant.keys().filter(func(key: String) -> bool: return key in clue["text"])
 		t.equal(keys.size(), 1, "'%s' is in the table once: %s" % [clue["text"], keys])
 		if keys.size() != 1:
 			continue
 		used[keys[0]] = true
-		var fitting := Content.beans().filter(func(bean: Bean) -> bool: return BeanStation.fits(clue, bean)).map(func(bean: Bean) -> String: return bean.id)
+		var fitting := Content.beans().filter(func(bean: Bean) -> bool: return BeanClues.fits(clue, bean)).map(func(bean: Bean) -> String: return bean.id)
 		t.equal(fitting, meant[keys[0]], "the beans for '%s'" % clue["text"])
 		if "dark" in clue["text"]:
 			for bean in Content.beans():

@@ -34,7 +34,7 @@ func test_live_parts_take_no_touches(t: TestContext) -> void:
 	Art.backdrop(owner, &"extract")
 	Art.live(owner, Rect2(0, 0, 10, 10), preload("res://shaders/steam.gdshader"))
 	Art.layer(owner, func(_on: CanvasItem) -> void: pass)
-	Art.picture_rect(owner, &"shop_vase", Rect2(0, 0, 10, 10))
+	Art.picture_rect(owner, &"shop_vase")
 	t.equal(owner.get_child_count(), 4, "four parts")
 	for part in owner.get_children():
 		t.equal((part as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE, "%s takes no touches" % part.name)
@@ -48,7 +48,8 @@ func test_a_missing_picture_gives_a_plain_colour(t: TestContext) -> void:
 	owner.size = Vector2(1280, 720)
 	t.tree.root.add_child(owner)
 	var backdrop := Art.backdrop(owner, &"no_such_picture", Art.TEAL)
-	Art.picture_rect(owner, &"no_such_picture", Rect2(0, 0, 10, 10))
+	Art.picture_rect(owner, &"no_such_picture")
+	t.equal(Art.place(&"no_such_picture"), Rect2(), "no place")
 	var plain := Customer.new()
 	plain.size = Vector2(380, 440)
 	plain.pictures = &"no_such_picture_"
@@ -174,7 +175,7 @@ func test_every_customer_has_every_mood(t: TestContext) -> void:
 			var picture := Art.picture(StringName("guest_%s%s" % [person, mood]))
 			t.check(picture != null, "guest_%s%s" % [person, mood])
 			if mood in ["_pleased", "_happy"] and picture != null:
-				t.equal(picture.get_size(), (Customer.FACES[person] as Rect2).size * Art.PIXELS, "%s%s covers the face" % [person, mood])
+				t.equal(picture.get_size(), Art.place(StringName("guest_%s%s" % [person, mood])).size * Art.PIXELS, "%s%s covers the face" % [person, mood])
 		var next := customer.style()
 		customer.set_look(look + 1)
 		t.check(customer.style() != next, "the next customer is another person")
@@ -219,6 +220,31 @@ func test_the_painter_is_not_in_the_game(t: TestContext) -> void:
 		t.check(not path.get_file() in painter, "%s belongs to the painter" % path)
 		if path.begins_with("res://art/"):
 			t.check(path.get_extension() in ["webp", "import"], "%s: only baked pictures are in res://art" % path)
+
+
+## The BAKE lines of the painter are the only source of the places. After a change of one:
+## tools/paint/paint.sh --places
+func test_the_places_are_those_of_the_painter(t: TestContext) -> void:
+	var painter := ProjectSettings.globalize_path("res://").path_join("../tools/paint")
+	var places: Dictionary[String, Rect2] = {}
+	for file in DirAccess.get_files_at(painter):
+		if file.get_extension() != "gdshader":
+			continue
+		for line in FileAccess.get_file_as_string(painter.path_join(file)).split("\n"):
+			if not line.begins_with("// BAKE "):
+				continue
+			var words := line.split(" ", false).slice(2)
+			var numbers := " ".join(words.slice(1, 5)).split_floats(" ")
+			for word in words.slice(5):
+				if word.begins_with("crop="):
+					numbers = word.trim_prefix("crop=").split_floats(",")
+			t.check(not places.has(words[0]), "%s has one BAKE line" % words[0])
+			places[words[0]] = Rect2(numbers[0], numbers[1], numbers[2], numbers[3])
+	t.check(places.size() > 60, "the BAKE lines were found")
+	var known: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/pictures.json"))
+	t.equal(known.keys(), places.keys(), "pictures.json has every picture")
+	for name in places:
+		t.equal(Art.place(StringName(name)), places[name], "the place of %s" % name)
 
 
 func _files(folder: String) -> Array[String]:

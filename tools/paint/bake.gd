@@ -1,5 +1,5 @@
 extends Node
-## Bakes the pictures of game/art/. Run it with paint.sh. The guide is README.md.
+## Bakes the pictures of game/art/ and writes their places for the game. Run it with paint.sh. The guide is README.md.
 ##
 ## Each under_*.gdshader has one comment line for each of its pictures:
 ##   // BAKE <name> <left> <top> <width> <height> [key=value ...]
@@ -7,13 +7,15 @@ extends Node
 ##   fine=0.7           smaller strokes, for small and detailed things (1 = a full screen)
 ##   data=1             no strokes and no loss: numbers for a shader, not a picture
 ##   scale=1            pixels for each unit (default SCALE)
-##   crop=l,t,w,h       save only this part, in stage units
+##   crop=l,t,w,h       save only this part, in stage units. This is then the place of the picture
+## These lines are the only source of the places: the game reads them from PLACES (Art.place()).
 ## A picture of a full screen is saved in STRIPS upright strips: name, name_2, name_3. One alone keeps a
 ## slow phone busy for 0.15 s, and the game loads one strip in each frame (Art.Backdrop).
 ## The strokes come from fixed numbers, so the same shader gives the same picture.
 
 const SCALE := 1.5
 const OUT := "res://../../game/art/"
+const PLACES := "res://../../game/data/pictures.json"
 ## The underpainting and the lossless picture, to look at.
 const PROOF := "res://../../build/paint/"
 const LOSSY := 0.95
@@ -36,21 +38,52 @@ const IMPORT_DATA := "[remap]\n\nimporter=\"texture\"\ntype=\"CompressedTexture2
 
 func _ready() -> void:
 	var wanted := OS.get_cmdline_user_args()
+	if "--places" in wanted:
+		_write_places()
+		get_tree().quit()
+		return
 	var count := 0
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(PROOF))
-	for file in DirAccess.get_files_at("res://"):
-		if not (file.begins_with("under_") and file.ends_with(".gdshader")):
-			continue
-		for line in FileAccess.get_file_as_string("res://" + file).split("\n"):
-			if not line.begins_with("// BAKE "):
-				continue
-			var words := line.split(" ", false).slice(2)
+	for file in _shaders():
+		for words in _bake_lines(file):
 			if wanted.is_empty() or Array(wanted).any(func(name: String) -> bool: return words[0].begins_with(name)):
 				await _bake(load("res://" + file) as Shader, words)
 				count += 1
+	_write_places()
 	if count == 0:
 		push_error("no picture has a name that starts with: %s" % ", ".join(wanted))
 	get_tree().quit(0 if count > 0 else 1)
+
+
+func _shaders() -> Array[String]:
+	var found: Array[String] = []
+	for file in DirAccess.get_files_at("res://"):
+		if file.begins_with("under_") and file.ends_with(".gdshader"):
+			found.append(file)
+	return found
+
+
+## The words of each BAKE line, from the name on.
+func _bake_lines(file: String) -> Array[PackedStringArray]:
+	var found: Array[PackedStringArray] = []
+	for line in FileAccess.get_file_as_string("res://" + file).split("\n"):
+		if line.begins_with("// BAKE "):
+			found.append(line.split(" ", false).slice(2))
+	return found
+
+
+## Always all pictures, one on each line, in the order of the files and their lines.
+func _write_places() -> void:
+	var rows: Array[String] = []
+	for file in _shaders():
+		for words in _bake_lines(file):
+			var place := words.slice(1, 5)
+			for word in words.slice(5):
+				if word.begins_with("crop="):
+					place = word.trim_prefix("crop=").split(",")
+			rows.append("\t\"%s\": [%s]" % [words[0], ", ".join(place)])
+	FileAccess.open(PLACES, FileAccess.WRITE).store_string("{\n%s\n}\n" % ",\n".join(rows))
+	print("places of %d pictures" % rows.size())
 
 
 func _bake(shader: Shader, words: PackedStringArray) -> void:

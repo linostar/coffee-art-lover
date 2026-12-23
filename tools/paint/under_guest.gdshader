@@ -3,7 +3,7 @@ render_mode unshaded, blend_disabled;
 #include "res://paint.gdshaderinc"
 // The customers, from the head to the waist. (0, 0) is the middle of the counter edge, up is minus.
 // Moods: 0 waits, 1 drinks, 2 pleased, 3 delighted. Moods 2 and 3 are only the crop with the
-// face, which lies over mood 0 (Customer.FACES has the same places).
+// face, which lies over mood 0.
 uniform int who = 0;   // 0 Rosa, 1 Theo, 2 Mei, 3 Emil, 4 Amara
 uniform int mood = 0;
 uniform int iced = 0;  // 1: in mood 1 the drink is in a glass

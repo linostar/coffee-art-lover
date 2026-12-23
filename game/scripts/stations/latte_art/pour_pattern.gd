@@ -42,6 +42,69 @@ const DRIP := 0.06
 ## Leaves with a gap up to this between them are one shape.
 const GAP := 1
 
+# The balance of the step: what each part of a likeness accepts (_parts). In a pair, the part is 0
+# at the first value and 1 at the second, straight between them. When the first is the larger one,
+# less is better. The unit is after each pair: "width" and "length" are those of the white shape,
+# "halves" is 1 when the left and right halves are the same, and "lines" are the dark lines
+# between leaves or layers (_count_lines). Arrays, because a Vector2 rounds to 32 bits.
+
+# All patterns.
+const COVER: Array[float] = [0.04, 0.10] # part of the cup that is white
+const ASIDE: Array[float] = [0.45, 0.20] # the shape to the side of the middle, cup radii
+const CUT: Array[float] = [0.10, 0.30] # PourRecord.cut
+const PEN: Array[float] = [14.0, 6.0] # PourRecord.pen, straight pieces
+const ASTRAY: Array[float] = [0.20, 0.10] # PourRecord.astray, part of the white
+const TIP_ASIDE: Array[float] = [0.32, 0.20] # the front end to the side of the middle, part of the width
+## From no leaves to clear leaves, in PourRecord.turns. Good for a rosetta, bad for the others.
+const TURNS: Array[float] = [3.0, 7.0]
+
+const HEART_HALVES: Array[float] = [0.34, 0.50]
+const HEART_TIP: Array[float] = [0.48, 0.40] # width of the front end, part of the width
+const HEART_DENT: Array[float] = [0.0, 0.06] # depth of the dent in the back edge, part of the length
+const HEART_MAST: Array[float] = [0.13, 0.07] # height of a drop in the dent, part of the length
+const HEART_LINES: Array[float] = [2.5, 1.4] # up to two layers
+const HEART_LINES_MANY_LAYERS: Array[float] = [1.5, 0.9]
+## With many turns, lines are the fat leaves of a slow rosetta and not a heart: none, and clear ones.
+const HEART_LINES_SLOW_LEAVES: Array[float] = [0.5, 1.0]
+# A heart that is as clear as this can be astray.
+const CLEAR_HEART_HALVES: Array[float] = [0.66, 0.74]
+const CLEAR_HEART_DENT: Array[float] = [0.05, 0.12]
+const CLEAR_HEART_LINES: Array[float] = [0.9, 0.5]
+const CLEAR_HEART_TIP: Array[float] = [0.36, 0.28]
+
+const LEAVES_TIP: Array[float] = [0.62, 0.52] # rosetta and tulip: width of the front end, part of the width
+const ROSETTA_HALVES: Array[float] = [0.70, 0.76]
+## Each line of a rosetta adds this to its "halves".
+const ROSETTA_HALVES_PER_LINE := 0.08
+const ROSETTA_LINES: Array[float] = [0.8, 1.6]
+const TULIP_HALVES: Array[float] = [0.50, 0.64]
+const TULIP_LINES_TWO_LAYERS: Array[float] = [1.2, 1.6]
+const TULIP_LINES: Array[float] = [0.6, 1.1] # three layers or more
+# Leaves that look like the layers of a tulip: not too few lines, and not too many.
+const WIGGLED_LINES_FEW: Array[float] = [1.2, 1.5]
+const WIGGLED_LINES_MANY: Array[float] = [2.6, 2.2]
+
+# The quality of a shape that has no name (_tidiness).
+const TIDY_COVER: Array[float] = [0.02, 0.12] # part of the cup
+const TIDY_COVER_MUCH: Array[float] = [0.75, 0.60] # part of the cup
+const TIDY_HALVES: Array[float] = [0.35, 0.80]
+const TIDY_OFF_CENTRE: Array[float] = [0.50, 0.20] # cup radii
+const TIDY_QUALITY: Array[float] = [0.35, 0.85] # of an uneven shape, and of an even one
+
+# From here a cause is named before all others (fault).
+const FAULT_CUT := 0.2 # PourRecord.cut: from this pull, the player did cut
+const FAULT_LITTLE := 0.06 # part of the cup, before the cut, for all but a heart
+const FAULT_TRAIL := 0.1 # PourRecord.trail, part of the white
+const FAULT_AHEAD := 0.1 # PourRecord.ahead, part of the white
+const FAULT_LEAN := 0.2 # sideways pull, part of the forward pull
+const FAULT_OFF_CENTRE := 0.28 # cup radii
+const FAULT_HEART_LINES := 0.9 # with more than two layers
+const FAULT_NO_WIGGLE := 3 # fewer turns than this are no wiggle
+const FAULT_FEW_LEAVES := 7 # turns: with fewer, missing lines come from too few leaves
+const FAULT_DROP := 0.5 # the part `drop` under this: the drop is the cause, not the missing dent
+## The spots that a tulip is asked for.
+const SPOTS := 3
+
 var pattern := ""
 ## Likeness of `pattern`, or of the wanted pattern when none is recognised. 0 to 1.
 var likeness := 0.0
@@ -88,74 +151,75 @@ func likenesses() -> Dictionary[String, float]:
 ## The likeness to a pattern is the product of these parts. Each part has the name of the fault
 ## that makes it small, so the smallest part is what a new pour must change.
 func _parts(id: String) -> Dictionary[StringName, float]:
-	var straight := _ramp(_pour.astray, 0.20, 0.10)
-	var even := _ramp(_tip_offset, 0.32, 0.20)
-	var turned := _ramp(_pour.turns, 3.0, 7.0)
+	var straight := _ramp(_pour.astray, ASTRAY)
+	var even := _ramp(_tip_offset, TIP_ASIDE)
+	var turned := _ramp(_pour.turns, TURNS)
 	var parts: Dictionary[StringName, float] = {
-		&"thin": _ramp(_coverage, 0.04, 0.10),
-		&"off_centre": _ramp(absf(_offset.x), 0.45, 0.20),
-		&"no_cut": _ramp(_pour.cut, 0.10, 0.30),
-		&"scribble": _ramp(_pour.pen, 14.0, 6.0),
+		&"thin": _ramp(_coverage, COVER),
+		&"off_centre": _ramp(absf(_offset.x), ASIDE),
+		&"no_cut": _ramp(_pour.cut, CUT),
+		&"scribble": _ramp(_pour.pen, PEN),
 	}
 	if id == HEART:
 		# A heart of two spots side by side is astray, but it is a heart when it is a clear one.
-		straight = maxf(straight, _ramp(_symmetry, 0.66, 0.74) * _ramp(_notch, 0.05, 0.12) * _ramp(_lines, 0.9, 0.5) * _ramp(_tip, 0.36, 0.28))
-		parts[&"crooked"] = even * _ramp(_symmetry, 0.34, 0.50)
-		parts[&"short_cut"] = _ramp(_tip, 0.48, 0.40)
-		parts[&"no_pull_back"] = _ramp(_notch, 0.0, 0.06)
-		parts[&"drop"] = _ramp(_mast, 0.13, 0.07)
+		straight = maxf(straight, _ramp(_symmetry, CLEAR_HEART_HALVES) * _ramp(_notch, CLEAR_HEART_DENT) * _ramp(_lines, CLEAR_HEART_LINES) * _ramp(_tip, CLEAR_HEART_TIP))
+		parts[&"crooked"] = even * _ramp(_symmetry, HEART_HALVES)
+		parts[&"short_cut"] = _ramp(_tip, HEART_TIP)
+		parts[&"no_pull_back"] = _ramp(_notch, HEART_DENT)
+		parts[&"drop"] = _ramp(_mast, HEART_MAST)
 		# Two spots can flow together to a heart. A single one has only thin lines at its edge.
-		parts[&"layers"] = _ramp(_lines, 2.5, 1.4) if _pour.layers <= 2 else _ramp(_lines, 1.5, 0.9)
+		parts[&"layers"] = _ramp(_lines, HEART_LINES if _pour.layers <= 2 else HEART_LINES_MANY_LAYERS)
 		# The fat leaves of a slow rosetta have few lines too.
-		parts[&"layers"] *= 1.0 - turned * _ramp(_lines, 0.5, 1.0)
+		parts[&"layers"] *= 1.0 - turned * _ramp(_lines, HEART_LINES_SLOW_LEAVES)
 	else:
 		# Leaves and layers show the pattern, so a front end that is a little round is no problem.
-		parts[&"short_cut"] = _ramp(_tip, 0.62, 0.52)
+		parts[&"short_cut"] = _ramp(_tip, LEAVES_TIP)
 		if id == ROSETTA:
 			# The leaves of a rosetta alternate. With few leaves, it must be more even.
-			parts[&"crooked"] = even * _ramp(_symmetry + 0.08 * _lines, 0.70, 0.76)
-			parts[&"no_lines"] = _ramp(_lines, 0.8, 1.6) * turned
+			parts[&"crooked"] = even * _ramp(_symmetry + ROSETTA_HALVES_PER_LINE * _lines, ROSETTA_HALVES)
+			parts[&"no_lines"] = _ramp(_lines, ROSETTA_LINES) * turned
 		else:
-			parts[&"crooked"] = even * _ramp(_symmetry, 0.50, 0.64)
+			parts[&"crooked"] = even * _ramp(_symmetry, TULIP_HALVES)
 			if _pour.layers < 2 or turned > 0.0:
-				parts[&"wiggled"] = NEARLY * turned * _ramp(_lines, 1.2, 1.5) * _ramp(_lines, 2.6, 2.2)
+				parts[&"wiggled"] = NEARLY * turned * _ramp(_lines, WIGGLED_LINES_FEW) * _ramp(_lines, WIGGLED_LINES_MANY)
 			else:
-				parts[&"no_lines"] = _ramp(_lines, 1.2, 1.6) if _pour.layers == 2 else _ramp(_lines, 0.6, 1.1)
+				parts[&"no_lines"] = _ramp(_lines, TULIP_LINES_TWO_LAYERS if _pour.layers == 2 else TULIP_LINES)
 	parts[&"crooked"] *= straight
 	return parts
 
 
 ## The first thing to change when the pour has no name, or not the wanted one. `wanted` is what
-## the player tries to pour. LatteArtStation has a text for each. The first checks are causes that
-## spoil more than one part of the picture. After them, the smallest part tells the cause.
+## the player tries to pour. CupAdvice.ART_CAUSES and LatteArtStation.NEXT have a text for each. The
+## first checks are causes that spoil more than one part of the picture. After them, the smallest part
+## tells the cause.
 func fault(wanted: String) -> StringName:
-	var is_cut := _pour.cut >= 0.2
-	if _coverage < (LITTLE if is_cut or wanted == HEART else 0.06):
+	var is_cut := _pour.cut >= FAULT_CUT
+	if _coverage < (LITTLE if is_cut or wanted == HEART else FAULT_LITTLE):
 		return &"thin" if is_cut else &"little"
-	if _pour.trail > 0.1:
+	if _pour.trail > FAULT_TRAIL:
 		return &"slow_cut"
-	var is_aslant := absf(_pour.lean) > 0.2 * _pour.cut
-	if _pour.ahead > 0.1:
+	var is_aslant := absf(_pour.lean) > FAULT_LEAN * _pour.cut
+	if _pour.ahead > FAULT_AHEAD:
 		return &"crooked" if is_aslant else &"wrong_way"
-	if _offset.length() > 0.28:
+	if _offset.length() > FAULT_OFF_CENTRE:
 		return &"off_centre"
 	if wanted == ROSETTA and _pour.wiggles < LEAVES and not is_cut:
 		return &"more_leaves"
-	if wanted == ROSETTA and _pour.wiggles < 3:
+	if wanted == ROSETTA and _pour.wiggles < FAULT_NO_WIGGLE:
 		return &"no_wiggle"
 	# A slow wiggle also fills the cup, and its fat leaves flow together: the time is not the cause.
 	if wanted == ROSETTA and is_cut and _pour.pace > SLOW:
 		return &"slow_wiggle"
 	if wanted == ROSETTA and _pour.wiggles < LEAVES:
 		return &"few_leaves"
-	if wanted == TULIP and not is_cut and _pour.layers < 3:
+	if wanted == TULIP and not is_cut and _pour.layers < SPOTS:
 		return &"next_spot"
-	var is_short := _pour.tries > 2 and _pour.spots < 3
+	var is_short := _pour.tries >= SPOTS and _pour.spots < SPOTS
 	if wanted == TULIP and _pour.layers < 2:
 		return &"short_spots" if is_short else &"few_spots" if _pour.tries == 2 else &"one_layer"
 	if not is_cut:
 		return &"no_cut"
-	if wanted == HEART and _pour.layers > 2 and _lines > 0.9:
+	if wanted == HEART and _pour.layers > 2 and _lines > FAULT_HEART_LINES:
 		return &"layers"
 	if _coverage > MUCH:
 		return &"too_much"
@@ -171,12 +235,12 @@ func fault(wanted: String) -> StringName:
 		return &"crooked"
 	# A drop is a second layer, and a large one fills the dent.
 	if worst in [&"no_pull_back", &"drop"]:
-		return &"drop" if _pour.layers > 1 and parts[&"drop"] < 0.5 else &"no_pull_back"
+		return &"drop" if _pour.layers > 1 and parts[&"drop"] < FAULT_DROP else &"no_pull_back"
 	if worst == &"no_lines" and wanted == TULIP and is_short:
 		return &"short_spots"
 	if worst == &"no_lines" and wanted == TULIP and _pour.layers == 2:
 		return &"few_spots"
-	if worst == &"no_lines" and wanted == ROSETTA and _pour.wiggles < 7:
+	if worst == &"no_lines" and wanted == ROSETTA and _pour.wiggles < FAULT_FEW_LEAVES:
 		return &"few_leaves"
 	return worst
 
@@ -193,7 +257,7 @@ func _judge(wanted: String, limit: float) -> void:
 	if all[best] >= limit:
 		pattern = best
 		likeness = all[best]
-		quality = lerpf(GOOD, 1.0, _ramp(likeness, limit, 1.0))
+		quality = lerpf(GOOD, 1.0, _ramp(likeness, [limit, 1.0]))
 	else:
 		likeness = all.get(wanted, 0.0)
 		quality = _tidiness()
@@ -203,8 +267,8 @@ func _judge(wanted: String, limit: float) -> void:
 
 ## The quality of a shape that has no name: enough white, in the middle, and even.
 func _tidiness() -> float:
-	var even := _ramp(_symmetry, 0.35, 0.80) * _ramp(_offset.length(), 0.50, 0.20) * _ramp(_coverage, 0.75, 0.60)
-	return _ramp(_coverage, 0.02, 0.12) * lerpf(0.35, 0.85, even)
+	var even := _ramp(_symmetry, TIDY_HALVES) * _ramp(_offset.length(), TIDY_OFF_CENTRE) * _ramp(_coverage, TIDY_COVER_MUCH)
+	return _ramp(_coverage, TIDY_COVER) * lerpf(TIDY_QUALITY[0], TIDY_QUALITY[1], even)
 
 
 func _measure(mask: PackedByteArray) -> void:
@@ -370,6 +434,6 @@ static func _top_mean(counts: Array[int]) -> float:
 	return sum / float(LINE_SAMPLES)
 
 
-## 0 at `zero`, 1 at `one`, straight between them. `zero` can be the larger one.
-static func _ramp(value: float, zero: float, one: float) -> float:
-	return clampf((value - zero) / (one - zero), 0.0, 1.0)
+## 0 at the first limit, 1 at the second, straight between them. The first can be the larger one.
+static func _ramp(value: float, limits: Array[float]) -> float:
+	return clampf((value - limits[0]) / (limits[1] - limits[0]), 0.0, 1.0)

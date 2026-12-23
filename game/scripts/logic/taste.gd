@@ -9,8 +9,8 @@ extends RefCounted
 ##
 ## | Note      | Rule                                                                      |
 ## |-----------|---------------------------------------------------------------------------|
-## | sour      | Espresso: shot under 25 s. V60: grind 2 or more steps too coarse.         |
-## | bitter    | Espresso: shot over 30 s. V60: grind 2 or more steps too fine.            |
+## | sour      | Espresso: under seconds_min of the drink. V60: grind 2+ steps too coarse. |
+## | bitter    | Espresso: over seconds_max of the drink. V60: grind 2+ steps too fine.    |
 ## | weak      | Water for each gram of coffee is over 1.25 x the recipe. V60: also when   |
 ## |           | the coverage is under 0.8, whatever the ratio.                            |
 ## | strong    | Water for each gram of coffee is under 0.8 x the recipe.                  |
@@ -84,7 +84,7 @@ static func _notes(cup: Cup, drink: Drink) -> Array[StringName]:
 	var is_empty := water_g <= 0.0
 	var extraction := &""
 	if not is_empty:
-		extraction = _v60_extraction(cup) if is_v60 else _espresso_extraction(cup)
+		extraction = _v60_extraction(cup) if is_v60 else _espresso_extraction(cup, drink)
 	if extraction in [&"sour", &"bitter"]:
 		notes.append(extraction)
 	var ratio := (water_g / dose_g) / (recipe_water_g / recipe_dose_g) if not is_empty else NAN
@@ -110,9 +110,9 @@ static func _notes(cup: Cup, drink: Drink) -> Array[StringName]:
 	return notes
 
 
-static func _espresso_extraction(cup: Cup) -> StringName:
+static func _espresso_extraction(cup: Cup, drink: Drink) -> StringName:
 	var seconds := _value(cup, &"extract", "seconds")
-	return &"" if is_nan(seconds) else Extraction.taste(seconds)
+	return &"" if is_nan(seconds) else Extraction.taste(drink, seconds)
 
 
 static func _v60_extraction(cup: Cup) -> StringName:

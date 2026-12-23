@@ -9,10 +9,10 @@ var milk_id: String
 var art: String
 ## The words of the customer.
 var text: String
-## What the customer says about the bean, in the format of BeanStation: {text, likes, avoids}.
+## What the customer says about the bean, in the format of BeanClues: {text, likes, avoids}.
 ## With clues, bean_id is the only bean that fits them, and the words do not name it.
 var clues: Array[Dictionary] = []
-## The look of the customer (Customer.set_look).
+## The number of the look of the customer.
 var look := 0
 
 
